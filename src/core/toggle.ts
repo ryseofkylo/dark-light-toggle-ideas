@@ -17,7 +17,7 @@ export interface ToggleState {
   readonly dragging: boolean;
   /** Dónde estaba la luna al agarrarla. */
   readonly grabbed: number;
-  /** Fase de la explosión al agarrarla. */
+  /** Fase de la explosión al agarrarla, o al dispararse con ella en la mano. */
   readonly grabbedBurst: number;
   /** Si las chispas ya salieron con esta elección. */
   readonly fired: boolean;
@@ -39,6 +39,8 @@ const SPRING = 6.5;
 /** De vuelta la luna rueda más despacio: destapa el sol mientras amanece. */
 const RETURN_SPRING = 4;
 const RATE_SMOOTHING = 0.12;
+/** Más alto, las estrellas rebotan cuando la mano se detiene. */
+const FOLLOW_GAIN = 3;
 const MAX_STEP = 1 / 120;
 
 export function initialState(checked = false): ToggleState {
@@ -72,7 +74,10 @@ export function dragTo(s: ToggleState, position: number): ToggleState {
 
 export function endDrag(s: ToggleState): ToggleState {
   if (!s.dragging) return s;
-  if (s.checked && s.progress <= OFF_THRESHOLD && s.progress < s.grabbed) return { ...s, checked: false, dragging: false, fired: false };
+  if (s.checked && s.progress <= OFF_THRESHOLD && s.progress < s.grabbed) {
+    // Un tirón hacia el sol al soltar no puede volver a taparlo.
+    return { ...s, checked: false, dragging: false, fired: false, velocity: Math.min(0, s.velocity) };
+  }
   // Sin inercia hacia afuera: soltar antes del umbral nunca puede completar el eclipse.
   const velocity = s.checked ? Math.max(0, s.velocity) : Math.min(0, s.velocity);
   return { ...s, dragging: false, velocity };
@@ -124,11 +129,14 @@ function stepFull(s: ToggleState, dt: number): ToggleState {
 
   // Las chispas salen con el eclipse. Hasta entonces, las que estén en el aire siguen cayendo.
   const fired = s.checked && (s.fired || progress >= ON_THRESHOLD);
+  const grabbedBurst = fired && !s.fired ? s.burst : s.grabbedBurst;
   let wanted = fired ? 1 / BURST_SECONDS : -1 / RETURN_SECONDS;
   if (s.dragging && fired) {
     // Con la luna en la mano las estrellas la siguen, para los dos lados. Más allá de donde ya estaban, a paso de explosión.
-    const rise = s.burst < s.grabbedBurst ? FOLLOW_RATE : wanted;
-    wanted = Math.min(rise, Math.max(-FOLLOW_RATE, (held(progress) - s.burst) * 7));
+    const rise = s.burst < grabbedBurst ? FOLLOW_RATE : wanted;
+    // Llevarla hacia el día nunca saca más chispas de las que ya había.
+    const aim = progress < s.grabbed ? Math.min(held(progress), grabbedBurst) : held(progress);
+    wanted = Math.min(rise, Math.max(-FOLLOW_RATE, (aim - s.burst) * FOLLOW_GAIN));
   }
   let burstRate = s.burstRate + (wanted - s.burstRate) * (1 - Math.exp(-dt / RATE_SMOOTHING));
   let burst = s.burst + burstRate * dt;
@@ -137,7 +145,7 @@ function stepFull(s: ToggleState, dt: number): ToggleState {
     burstRate = 0;
   }
   const veil = Math.max(0, s.veil - dt / FADE_SECONDS);
-  return { ...s, progress, velocity, burst, burstRate, veil, fired, previous: progress };
+  return { ...s, progress, velocity, burst, burstRate, veil, fired, grabbedBurst, previous: progress };
 }
 
 /** Sin animar la escena: se oculta, salta al destino y vuelve a aparecer. */

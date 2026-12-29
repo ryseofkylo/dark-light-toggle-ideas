@@ -176,6 +176,10 @@ Si la persona se arrepiente:
 
 El prototipo tenía un error que encontró una prueba vieja: ayudar a la luna camino al eclipse y soltarla temprano invertía la elección. Tres pruebas unitarias cambiaron porque exigían decidir la vuelta al cruzar; siguen comprobando lo mismo, al soltar.
 
+Revisión independiente: una falla seria y tres menores, todas reproducidas con una prueba antes de corregir. Soltar con un tirón hacia el sol lo volvía a tapar aunque ya se hubiera elegido el día; una explosión que empezaba con la luna en la mano salía al doble de velocidad; tirar hacia el día al comienzo de la explosión seguía sacando chispas; y las estrellas rebotaban al detener la mano. La explosión de ida no es idéntica: cambian unos 180 de 360.000 píxeles en el borde de la luna.
+
+La vieja atenuación de chispas delante del sol se quitó: de día la luz de las chispas ya no se suma, y medido entre `burst` 0,2 y 0,6 no aportaba nada.
+
 ## Publicación
 
 Cada push a `claude/funny-meitner-ug4sp5` publica en https://ryseofkylo.github.io/dark-light-toggle-ideas/ con `.github/workflows/deploy.yml`. El flujo compila, pero no corre las pruebas: hay que correrlas antes.

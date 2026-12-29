@@ -112,6 +112,51 @@ describe('arrastre', () => {
     });
   });
 
+  test('soltar de vuelta con un tirón hacia el sol no la hace rodar para ese lado', () => {
+    let s = run(dragTo(startDrag(initialState(true)), 0), 0.5);
+    for (const x of [0.15, 0.3, 0.45]) s = step(dragTo(s, x), DT);
+    expect(s.velocity).toBeGreaterThan(1);
+    const end = run(endDrag(s), 5, (v) => { expect(v.progress).toBeLessThanOrEqual(0.45 + 1e-9); });
+    expect(end).toMatchObject({ checked: false, progress: 0, burst: 0 });
+  });
+
+  test('las estrellas siguen a la mano con velocidad limitada, sin rebotar, y vuelven más rápido de lo que salieron', () => {
+    let s = dragTo(startDrag(initialState(true)), 0);
+    let before = s.burst;
+    let fastest = 0;
+    let lowest = 1;
+    s = run(s, 3, (v) => {
+      fastest = Math.max(fastest, (before - v.burst) / DT);
+      lowest = Math.min(lowest, v.burst);
+      before = v.burst;
+    });
+    expect(fastest).toBeGreaterThan(0.6);
+    expect(fastest).toBeLessThanOrEqual(FOLLOW_RATE + 1e-6);
+    expect(s.burst - lowest).toBeLessThan(0.01);
+    fastest = 0;
+    run(dragTo(s, 1), 1, (v) => { fastest = Math.max(fastest, (v.burst - before) / DT); before = v.burst; });
+    expect(fastest).toBeGreaterThan(1.5 / BURST_SECONDS);
+  });
+
+  test('tirar hacia el día en plena explosión no sigue sacando chispas', () => {
+    let s = startDrag(run(toggle(initialState()), 0.7));
+    const from = s.burst;
+    expect(from).toBeGreaterThan(0);
+    expect(from).toBeLessThan(0.15);
+    for (let i = 1; i <= 20; i++) s = step(dragTo(s, s.grabbed * (1 - i / 20)), DT);
+    expect(run(s, 2).burst).toBeLessThan(from + 0.05);
+  });
+
+  test('una explosión que empieza con la luna en la mano sale a su velocidad', () => {
+    let s = startDrag(run(toggle(run(toggle(initialState(true)), 0.8)), 0.1));
+    s = run(dragTo(s, 0.6), 0.7);
+    let before = s.burst;
+    run(dragTo(s, 1), 1, (v) => {
+      expect(v.burst - before).toBeLessThan(DT / BURST_SECONDS + 1e-6);
+      before = v.burst;
+    });
+  });
+
   test('agarrar la luna en plena explosión no la apura', () => {
     let s = run(toggle(initialState()), 1);
     expect(s.burst).toBeGreaterThan(0);

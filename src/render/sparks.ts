@@ -87,7 +87,7 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
     color('#7655ee'), smoothstep(0.34, 0.5, tone),
   );
   const pigment = smoothstep(0.02, 0.4, rare).mul(state.glow.mul(1.8).min(1)).mul(day).mul(outside).mul(0.95).mul(step(1e-6, u.burst));
-  const flying = sparkLight.mul(day.oneMinus()).mul(mix(1, mix(0.12, 1, outside), smoothstep(0, 0.2, day)));
+  const flying = sparkLight.mul(day.oneMinus());
 
 
   const share = starLight.div(max(starLight.add(flying).add(pigment), 1e-4));
