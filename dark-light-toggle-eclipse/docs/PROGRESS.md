@@ -183,7 +183,7 @@ La vieja atenuación de chispas delante del sol se quitó: de día la luz de las
 
 ## Publicación
 
-Cada push a `claude/funny-meitner-ug4sp5` publica en https://ryseofkylo.github.io/dark-light-toggle-ideas/ con `.github/workflows/deploy.yml`. El flujo compila, pero no corre las pruebas: hay que correrlas antes.
+Cada push a `claude/funny-meitner-ug4sp5` publica en https://ryseofkylo.github.io/ui-lab/dark-light-toggle-eclipse/ con `.github/workflows/deploy.yml`, en la raíz del repositorio. El flujo compila, pero no corre las pruebas: hay que correrlas antes.
 
 ## Revisiones
 
