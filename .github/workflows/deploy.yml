@@ -26,11 +26,24 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run build
+          cache-dependency-path: '*/package-lock.json'
+      - name: Armar la galería y cada experimento
+        run: |
+          mkdir _site
+          for page in */index.html; do
+            name=$(dirname "$page")
+            if [ -f "$name/package.json" ]; then
+              (cd "$name" && npm ci && npm run build)
+              cp -r "$name/dist" "_site/$name"
+              cp "$name/captura.jpg" "_site/$name/"
+            else
+              cp -r "$name" "_site/$name"
+            fi
+          done
+          cp index.html _site/
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: dist
+          path: _site
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment

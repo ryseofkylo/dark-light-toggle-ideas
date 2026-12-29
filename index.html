@@ -2,15 +2,37 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Eclipse</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>UI Lab</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      :root { color-scheme: light dark; --bg: light-dark(#ece5df, #0f1015); --ink: light-dark(#1b1a1f, #f1ece8); --soft: light-dark(#5c5660, #aaa4ad); }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; padding: clamp(28px, 5vw, 64px) max(5vw, 16px); background: var(--bg); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+      header, main { max-width: 1240px; margin-inline: auto; }
+      h1 { margin: 0; font-size: clamp(36px, 6vw, 52px); line-height: 1.05; }
+      header p { margin: 8px 0 32px; color: var(--soft); }
+      main { display: grid; gap: 40px 32px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+      .card { color: inherit; text-decoration: none; border-radius: 16px; }
+      .card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; }
+      .card h2 { margin: 16px 0 4px; font-size: 24px; line-height: 1.2; }
+      .card p { margin: 0; color: var(--soft); }
+      .card:hover h2 { text-decoration: underline; text-underline-offset: 4px; }
+      .card:focus-visible { outline: 3px solid currentColor; outline-offset: 6px; }
+    </style>
   </head>
   <body>
-    <canvas id="scene" aria-hidden="true"></canvas>
-    <button id="switch" type="button" role="switch" aria-checked="false" aria-label="Modo oscuro"></button>
-    <button id="motion" type="button" hidden></button>
-    <script type="module" src="/src/main.ts"></script>
+    <header>
+      <h1>UI Lab</h1>
+      <p>Experimentos de interfaz.</p>
+    </header>
+    <main>
+      <!-- Un experimento por tarjeta. Para sumar otro, copiar el bloque y cambiar carpeta, título y texto. -->
+      <a class="card" href="dark-light-toggle-eclipse/">
+        <img src="dark-light-toggle-eclipse/captura.jpg" width="1200" height="675" alt="La luna tapa el sol y saltan chispas en espiral" />
+        <h2>Eclipse</h2>
+        <p>Un interruptor claro/oscuro: la luna tapa el sol y las chispas quedan como estrellas.</p>
+      </a>
+    </main>
   </body>
 </html>
