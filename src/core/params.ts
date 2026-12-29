@@ -1,0 +1,43 @@
+export type Quality = 'low' | 'medium' | 'high';
+
+export interface Params {
+  /** Los valores fijos solo se aceptan con `?test=1`. */
+  readonly test: boolean;
+  readonly date: string | null;
+  readonly time: string | null;
+  readonly progress: number | null;
+  readonly burst: number | null;
+  readonly quality: Quality | null;
+  readonly forceWebGL: boolean;
+}
+
+function unit(value: string | null): number | null {
+  if (value === null || value.trim() === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
+}
+
+function isRealDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
+}
+
+export function parseParams(search: string): Params {
+  const q = new URLSearchParams(search);
+  const test = q.get('test') === '1';
+  const get = (key: string): string | null => (test ? q.get(key) : null);
+  const date = get('date');
+  const time = get('time');
+  const quality = get('quality');
+  return {
+    test,
+    date: date !== null && isRealDate(date) ? date : null,
+    time: time !== null && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : null,
+    progress: unit(get('progress')),
+    burst: unit(get('burst')),
+    quality: quality === 'low' || quality === 'medium' || quality === 'high' ? quality : null,
+    forceWebGL: get('backend') === 'webgl',
+  };
+}
