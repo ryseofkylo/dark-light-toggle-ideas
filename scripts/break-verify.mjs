@@ -60,7 +60,7 @@ const cases = [
   ['luna: radio del sol en la luna', 'src/render/uniforms.ts', swap('= layout.moonRadius', '= layout.sunRadius'), TOGGLE, FAILED_E2E],
   ['luna: mapa invertido', 'src/render/moon.ts', swap('latitude.add(0.5)', 'latitude.negate().add(0.5)'), 'npm run build && npx playwright test moon --project=webgl2 -x', FAILED_E2E],
   ['luz: chispas iluminando al revés', 'src/core/ambience.ts', swap('sparks: sparkLight(burst)', 'sparks: sparkLight(1 - burst)'), UNIT, FAILED_UNIT],
-  ['chispas: una fuga por noche', 'src/render/stage.ts', swap('      sparks.dispose();\n', ''), ROBUST, FAILED_E2E],
+  ['chispas: una fuga por noche', 'src/render/stage.ts', (s) => s.replace('      sparks.dispose();\n', '').replace('sparks?.count === next.count', 'false'), ROBUST, FAILED_E2E],
   ['calidad: decide pero no cambia el dibujo', 'src/main.ts', swap('stage.setQuality(applied, particles);', ''), ADAPT, FAILED_E2E],
   ['calidad: se saltea el nivel medio', 'src/main.ts', swap('if (governor.quality === applied) governor =', 'governor ='), ADAPT, FAILED_E2E],
   ['calidad: placa lentísima ignorada', 'src/core/governor.ts', swap('stalls < STALLS', 'true'), UNIT, FAILED_UNIT],

@@ -32,8 +32,21 @@ test.describe('calidad automática', () => {
     test.slow();
     await openNormal(page);
     expect(await canvasWidth(page)).toBe(400);
-    await page.getByRole('switch').click();
+    // Con la luna agarrada nada se aplica, aunque pasen cientos de cuadros lentos.
+    const box = await page.getByRole('switch').boundingBox();
+    if (!box) throw new Error('Sin botón');
+    await page.mouse.move(box.x + box.height / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.height / 2 + 15, box.y + box.height / 2, { steps: 3 });
     await speed(page, 33);
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      let left = 250;
+      const tick = () => { if (--left > 0) requestAnimationFrame(tick); else resolve(); };
+      requestAnimationFrame(tick);
+    }));
+    expect(await canvasWidth(page)).toBe(400);
+    await page.mouse.move(box.x + box.width - box.height / 2, box.y + box.height / 2, { steps: 3 });
+    await page.mouse.up();
     // Se registra cada combinación de nivel y tamaño que aparece.
     const seen = new Set<string>();
     await expect.poll(async () => {

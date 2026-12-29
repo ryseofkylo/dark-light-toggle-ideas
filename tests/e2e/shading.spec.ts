@@ -5,9 +5,9 @@ import { expect, test } from './fixtures';
 import { readFrame } from './pixels';
 
 /** Lee colores en radios de la luna, medidos desde el centro de la luna o del sol. */
-async function open(page: Page, progress: number, burst: number, seconds = 0) {
+async function open(page: Page, progress: number, burst: number, seconds = 0, quality = 'low') {
   await page.setViewportSize({ width: 800, height: 450 });
-  await page.goto(`/?test=1&quality=low&seconds=${seconds}&date=2026-12-29&time=22:00&progress=${progress}&burst=${burst}`);
+  await page.goto(`/?test=1&quality=${quality}&seconds=${seconds}&date=2026-12-29&time=22:00&progress=${progress}&burst=${burst}`);
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
   await expect(page.locator('html')).toHaveAttribute('data-sky', /./);
   const l = await page.evaluate(() => (window as unknown as { __eclipse: { layout(): Layout } }).__eclipse.layout());
@@ -149,22 +149,26 @@ test('las chispas pasan por dorado, rosa y violeta, en ese orden', async ({ page
 });
 
 test('las chispas iluminan la cerámica a su alrededor', async ({ page }) => {
-  // La mediana de una zona ignora los trazos y deja solo el fondo.
+  // Lejos de la corona, y con la mediana de la zona, que ignora los trazos sueltos.
   const ceramic = async (burst: number) => {
     const at = await open(page, 1, burst);
     const zone: number[] = [];
-    for (let x = -1.9; x < -1.3; x += 0.02) for (let y = -0.4; y < 0.4; y += 0.02) zone.push(at.pixel(x, y)[0]);
+    for (let x = -3; x < -2.4; x += 0.02) for (let y = -0.4; y < 0.4; y += 0.02) zone.push(at.pixel(x, y)[0]);
     return zone.sort((a, b) => a - b)[zone.length >> 1] ?? 0;
   };
-  expect(await ceramic(0.12)).toBeGreaterThan(await ceramic(0.95) + 8);
+  expect(await ceramic(0.12)).toBeGreaterThan(await ceramic(0) + 8);
 });
 
 test('al volver, el sol no se quema: conserva su disco amarillo', async ({ page }) => {
-  // Quemado es 250 o más en el azul. En reposo mide unos 220.
-  for (const burst of [0.05, 0.1, 0.15, 0.2]) {
-    const at = await open(page, 0, burst);
-    for (const [x, y] of [[-0.7, 0], [0.7, 0], [0, 0.7], [0, -0.7]] as const) {
-      expect(at.sun(x, y)[2], `burst ${burst}`).toBeLessThan(240);
+  // Con calidad alta, que es donde se acumulan las chispas.
+  for (const burst of [0.1, 0.15]) {
+    const at = await open(page, 0, burst, 0, 'high');
+    let [burnt, all] = [0, 0];
+    for (let x = -0.8; x <= 0.8; x += 0.02) for (let y = -0.8; y <= 0.8; y += 0.02) {
+      if (Math.hypot(x, y) > 0.8) continue;
+      all++;
+      if (at.pixel(x, y)[2] >= 250) burnt++;
     }
+    expect(burnt / all, `burst ${burst}`).toBeLessThan(0.04);
   }
 });

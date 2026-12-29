@@ -5,7 +5,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 
 ## Etapa actual
 
-**Etapas 5 y 6 — Chispas finales y cierre.** Construidas, revisadas y corregidas. Falta la instalación limpia.
+**Las seis etapas están cerradas.** Queda lo que solo se puede comprobar en equipos reales.
 
 ## Criterios y evidencia
 
@@ -111,7 +111,7 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 | 6.6 | Mapas que tardan o fallan | `robust.spec.ts` | VERIFICADO | Espera 2 s como máximo y sigue con la luna lisa |
 | 6.7 | La calidad baja sola si la placa no llega | `governor.test.ts` y `adapt.spec.ts` con reloj falso | VERIFICADO | Con una placa real: **NO VERIFICABLE ACÁ** |
 | 6.8 | HDR solo si la pantalla lo soporta | `robust.spec.ts` lo fuerza; `adapt.spec.ts` comprueba que solo no se enciende | VERIFICADO | Cómo se ve: **NO VERIFICABLE ACÁ** |
-| 6.9 | Una instalación limpia pasa `verify` | Clon nuevo, `npm ci`, `npm run verify` | PENDIENTE | |
+| 6.9 | Una instalación limpia pasa `verify` | Clon nuevo desde GitHub, `npm ci`, `npm run verify` | VERIFICADO | Salida 0: 71 unitarias y 134 en navegador |
 
 ## Medidas del video de referencia
 
@@ -160,6 +160,8 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 
 - **Etapas 5 y 6.** Sin fallas graves; 8 medias y 7 menores, todas atendidas menos la primera de la lista de abajo. Las principales: la calidad automática se salteaba el nivel medio y de noche no se aplicaba; con menos de 4 cuadros por segundo no bajaba nunca; el sol se quemaba al volver; tras cinco pérdidas quedaba un canvas roto; sin placa no se veía el interruptor; la explosión compilaba su programa en el primer cuadro; y 8 de 12 mutaciones sobrevivían. Hay 15 roturas permanentes nuevas.
 - **Prueba inestable.** "La escena se oculta" medía cuánto tardaba Playwright y no si había salto. Con la máquina cargada falló 3 de 16 veces. Ahora mide antes y después del clic en el mismo instante, y el límite bajó de 110 a 5.
+
+- **Control final de las roturas.** De las 83, cuatro no se detectaban, y este registro ya daba dos por detectadas. "Se saltea el nivel medio": la prueba no pasaba suficientes cuadros en movimiento. "Las chispas no iluminan la cerámica": medía junto a la corona, que cambia sola. "El sol se quema": usaba calidad baja, donde no ocurre. "Una fuga por noche": la rotura quedó vieja al reutilizar el material. Se corrigieron las pruebas y ahora se detectan las 83.
 
 ## Intentos fallidos
 
