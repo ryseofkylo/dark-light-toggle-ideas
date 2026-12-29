@@ -11,6 +11,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 #switch:active { cursor: grabbing; }
 #switch:focus { outline: none; }
 #switch:focus-visible { outline: 3px solid #6f87ad; outline-offset: 10px; }
+#motion {
+  position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border: 0; border-radius: 99px;
+  white-space: nowrap; cursor: pointer; font: 13px/1.4 system-ui, sans-serif; color: #fff; background: #000a;
+}
+#motion[hidden] { display: none; }
+#motion:focus-visible { outline: 3px solid #6f87ad; outline-offset: 3px; }
 #stats {
   position: fixed; top: 8px; left: 8px; padding: 6px 9px; border-radius: 6px; white-space: pre; pointer-events: none;
   font: 12px/1.5 ui-monospace, Consolas, monospace; color: #fff; background: #0009;

@@ -28,7 +28,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 | 1.3 | Cambiar el tamaño, incluso durante un arrastre, no rompe la posición | Navegador: el botón sigue sobre el hueco y la luna bajo el dedo | VERIFICADO | `toggle.spec.ts`: 640×360 → 390×844 → 800×400; la luna se mueve menos de 0,02 |
 | 1.4 | 20 toques rápidos terminan donde empezaron, y 21 en el opuesto | Navegador y unidad | VERIFICADO | `toggle.spec.ts`: 20 → claro, 21 → oscuro |
 | 1.5 | El estado visual y `aria-checked` coinciden siempre en reposo | Unidad con secuencias al azar con semilla; navegador con píxeles | VERIFICADO | `toggle.test.ts`: 200 rondas de 12 acciones al azar; en navegador se lee el píxel del centro del sol |
-| 1.6 | Con movimiento reducido no hay explosión: `burst` nunca toma valores intermedios | Unidad y navegador | VERIFICADO | `toggle.test.ts` y `toggle.spec.ts` |
+| 1.6 | Con movimiento reducido, si la persona elige el fundido, no hay explosión: `burst` nunca toma valores intermedios | Unidad y navegador | VERIFICADO | `toggle.test.ts` y `toggle.spec.ts` |
 
 Las roturas a propósito de esta etapa se detectan (`node scripts/break-verify.mjs` con `interacción`, `gestos` e `imagen`).
 
@@ -138,7 +138,8 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 
 - Umbral de ida 0,8: al cruzarlo se confirma y la luna sigue sola, aunque el dedo no suelte. De vuelta es distinto: se decide al soltar, según de qué lado de 0,5 quedó la luna.
 - `aria-checked` cambia al confirmar; la escena llega después. En reposo siempre coinciden.
-- Movimiento reducido: la escena se oculta, salta y reaparece (0,35 s por lado). Arrastrar sigue moviendo la luna, porque ese movimiento lo hace la persona.
+- Si el sistema pide menos movimiento, la animación se ve igual y aparece un botón para elegir el fundido. Antes el fundido era automático, y en una PC con los efectos de Windows apagados parecía que la animación estaba rota.
+- Fundido de movimiento reducido: la escena se oculta, salta y reaparece (0,35 s por lado). Arrastrar sigue moviendo la luna, porque ese movimiento lo hace la persona.
 
 - **Encuadre del cielo.** Mirada al sur, con el polo sur celeste exactamente detrás del eclipse: el cielo real gira alrededor de ese punto, y las chispas frenan girando en el mismo sentido. Media pantalla son 28°. Es una decisión estética mía, a confirmar en la pausa.
 - Proyección estereográfica: conserva la forma de las constelaciones.

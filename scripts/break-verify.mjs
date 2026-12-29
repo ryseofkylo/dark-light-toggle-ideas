@@ -60,6 +60,7 @@ const cases = [
   ['gestos: repetir con la tecla apretada', 'src/input.ts', swap('if (e.repeat) e.preventDefault();', ''), TOGGLE, FAILED_E2E],
   ['imagen: botón corrido del hueco', 'src/main.ts', swap('`${layout.button[key]}px`', "`${layout.button[key] * (key === 'left' ? 0.8 : 1)}px`"), TOGGLE, FAILED_E2E],
   ['imagen: luna solo en los extremos', 'src/render/uniforms.ts', swap('moonX(layout, progress)', 'moonX(layout, Math.round(progress))'), TOGGLE, FAILED_E2E],
+  ['imagen: el sistema apaga la animación solo', 'src/main.ts', swap('asksReduced.matches && calm;', 'asksReduced.matches;'), TOGGLE, FAILED_E2E],
   ['imagen: corte seco con movimiento reducido', 'src/main.ts', swap('String(1 - state.veil * state.veil * (3 - 2 * state.veil))', "'1'"), TOGGLE, FAILED_E2E],
   ['imagen: tema de la página fijo', 'src/main.ts', swap("state.checked ? 'dark' : 'light'", "'light'"), TOGGLE, FAILED_E2E],
 

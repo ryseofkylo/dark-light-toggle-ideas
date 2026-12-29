@@ -178,8 +178,27 @@ test.describe('táctil', () => {
 test.describe('movimiento reducido', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
+  /** El fundido se elige con el botón que aparece solo si el sistema pide menos movimiento. */
+  const chooseFade = (page: Page) => page.getByRole('button', { name: 'Reducir movimiento' }).click();
+
+  test('la animación se ve igual, y el fundido elegido se recuerda', async ({ page }) => {
+    await open(page);
+    await page.getByRole('switch').click();
+    const phase = () => page.evaluate(() => {
+      const { __eclipse: api } = window as unknown as Api;
+      api.advance(0.1);
+      return api.state();
+    });
+    await expect.poll(async () => { const { burst } = await phase(); return burst > 0 && burst < 1; }).toBe(true);
+    expect((await phase()).veil).toBe(0);
+    await chooseFade(page);
+    await open(page);
+    await expect(page.getByRole('button', { name: 'Ver animación' })).toBeVisible();
+  });
+
   test('la escena se oculta mientras cambia, y el fondo no salta si se interrumpe', async ({ page }) => {
     await open(page);
+    await chooseFade(page);
     const look = () => page.evaluate(() => ({
       opacity: Number(getComputedStyle(document.querySelector('#scene') as Element).opacity),
       back: Number(/\d+/.exec(getComputedStyle(document.documentElement).backgroundColor)?.[0]),
@@ -201,6 +220,7 @@ test.describe('movimiento reducido', () => {
 
   test('cambia sin explosión', async ({ page }) => {
     await open(page);
+    await chooseFade(page);
     await page.evaluate(() => {
       const w = window as unknown as Api & { __seen: number[] };
       w.__seen = [];
@@ -216,6 +236,11 @@ test.describe('movimiento reducido', () => {
     expect(seen.length).toBeGreaterThan(5);
     expect(seen.every((b) => b === 0 || b === 1)).toBe(true);
   });
+});
+
+test('sin pedido del sistema no aparece el botón de movimiento', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#motion')).toBeHidden();
 });
 
 test('un arrastre veloz, con uno o dos eventos, también cambia', async ({ page }) => {

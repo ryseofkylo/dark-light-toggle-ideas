@@ -31,7 +31,29 @@ let governor = startGovernor(params.quality ?? (matchMedia('(pointer: coarse)').
 let applied = governor.quality;
 let canvas = find('canvas', 'scene');
 const button = find('button', 'switch');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const motionButton = find('button', 'motion');
+const asksReduced = matchMedia('(prefers-reduced-motion: reduce)');
+/** La animación es el contenido de la página: se ve siempre, salvo que la persona elija acá el fundido. */
+let calm = readCalm();
+const reducedMotion = (): boolean => asksReduced.matches && calm;
+
+/** El almacenamiento puede estar bloqueado: entonces la elección dura hasta recargar. */
+function readCalm(): boolean {
+  try { return localStorage.getItem('motion') === 'reduced'; } catch { return false; }
+}
+
+/** El botón solo aparece si el sistema pide menos movimiento: en Windows, con los efectos de animación apagados. */
+function showMotionButton(): void {
+  motionButton.hidden = !asksReduced.matches;
+  motionButton.textContent = calm ? 'Ver animación' : 'Reducir movimiento';
+}
+motionButton.addEventListener('click', () => {
+  calm = !calm;
+  try { localStorage.setItem('motion', calm ? 'reduced' : 'full'); } catch { /* Dura hasta recargar. */ }
+  showMotionButton();
+});
+asksReduced.addEventListener('change', showMotionButton);
+showMotionButton();
 
 // 1. El interruptor. Funciona desde el principio, aunque el dibujo tarde o falle.
 
@@ -224,11 +246,11 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const elapsed = (now - last) / 1000;
   last = now;
-  publish(step(state, elapsed, reducedMotion.matches));
+  publish(step(state, elapsed, reducedMotion()));
   sound.update(state, elapsed);
   stats?.(elapsed);
   // El sol no se mueve con movimiento reducido ni con la escena fija. Una pestaña oculta tampoco lo adelanta.
-  if (!still && !reducedMotion.matches) clock += Math.min(Math.max(elapsed, 0), 0.1);
+  if (!still && !reducedMotion()) clock += Math.min(Math.max(elapsed, 0), 0.1);
   showPendingSky();
   skyFade = Math.min(1, skyFade + elapsed);
   // El fundido no espera a la placa de video.
@@ -290,7 +312,7 @@ if (params.test) {
       sky: () => ({ instant: sky, local: localParts(sky), starCount: particles?.starCount ?? 0 }),
       /** Adelanta el reloj con los mismos pasos que daría la animación a 60 cuadros por segundo. */
       advance: (seconds: number) => {
-        for (let t = 0; t < seconds; t += 1 / 60) publish(step(state, 1 / 60, reducedMotion.matches));
+        for (let t = 0; t < seconds; t += 1 / 60) publish(step(state, 1 / 60, reducedMotion()));
       },
     },
   });

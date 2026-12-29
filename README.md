@@ -37,7 +37,8 @@ el navegador no ofrece WebGPU y se usa WebGL 2.
 - La tecla **M** enciende o apaga el sonido. Arranca apagado. En un celular, abrí la página con `?sound=1`.
 - `?stats=1` muestra cuadros por segundo, tiempo por cuadro, motor y calidad.
 - La calidad baja sola si la página no llega a 50 cuadros por segundo. El cambio espera a que nada se mueva.
-- Si el sistema pide menos movimiento, el cambio es un fundido sin explosión.
+- La animación se ve siempre, también si el sistema pide menos movimiento (en Windows, "Efectos de animación" apagado).
+  En ese caso aparece un botón, "Reducir movimiento", que cambia la animación por un fundido. La elección se recuerda.
 
 ## Modo de prueba
 
