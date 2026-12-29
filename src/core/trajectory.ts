@@ -19,7 +19,7 @@ export interface Algebra<T> {
 export interface Spark<T> {
   /** Cuatro valores al azar en [0, 1). */
   readonly seed: readonly [T, T, T, T];
-  /** Destino, relativo al centro del sol. */
+  /** Destino, relativo al centro del sol. En unidades de escena si es estrella; si no, en radios del sol. */
   readonly targetX: T;
   readonly targetY: T;
   /** Distancia del destino al sol. */
@@ -70,7 +70,8 @@ export function sparkAt<T>(o: Algebra<T>, spark: Spark<T>, burst: T, sunRadius: 
   // El exponente sobre `age` suaviza la partida.
   const left = o.pow(o.sub(one, o.pow(age, o.num(1.35))), o.add(o.num(2.6), o.mul(s1, o.num(1.6))));
   const start = o.mul(sunRadius, o.add(o.num(0.55), o.mul(s2, o.num(0.4))));
-  const radius = o.sub(spark.distance, o.mul(o.sub(spark.distance, start), left));
+  const distance = o.mul(spark.distance, o.add(spark.isStar, o.mul(o.sub(one, spark.isStar), sunRadius)));
+  const radius = o.sub(distance, o.mul(o.sub(distance, start), left));
 
   // Frenan girando como gira el cielo del sur alrededor del polo: en el sentido de las agujas del reloj.
   const turn = o.mul(left, o.add(o.num(1.5), o.mul(s3, o.num(1.3))));

@@ -11,7 +11,7 @@ const file = readFileSync('src/data/stars.bin');
 const catalog = decodeCatalog(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
 const INSTANT = Date.parse('2026-12-30T01:00:00Z');
 const RADIUS = 0.42;
-const particles = createParticles(catalog, INSTANT, 'high', RADIUS);
+const particles = createParticles(catalog, INSTANT, 'high');
 
 function spark(i: number): Spark<number> {
   const s = particles.seed.subarray(i * 4, i * 4 + 4) as unknown as [number, number, number, number];
@@ -64,6 +64,15 @@ test('con burst en 0 todas están dentro del sol e invisibles; con 1 solo quedan
   }
 });
 
+test('al cambiar el tamaño del sol, las chispas que se apagan escalan con él y las estrellas no se mueven', () => {
+  const [star, dust] = [0, particles.starCount + 5];
+  for (const factor of [0.4, 2]) {
+    const big = (i: number) => sparkAt(NUMBERS, spark(i), 1, RADIUS * factor);
+    expect(Math.hypot(big(dust).x, big(dust).y)).toBeCloseTo(factor * Math.hypot(at(dust, 1).x, at(dust, 1).y), 9);
+    expect(big(star).x).toBe(at(star, 1).x);
+  }
+});
+
 test('la salida es en espiral: cada chispa gira y se aleja, siempre en el mismo sentido', () => {
   for (const i of sample) {
     let angle = 0;
@@ -113,12 +122,12 @@ test('interrumpir a mitad de camino no mueve ninguna chispa de golpe', () => {
 });
 
 test('la misma fecha da las mismas chispas; otra fecha, otro cielo', () => {
-  expect(createParticles(catalog, INSTANT, 'low', RADIUS)).toEqual(createParticles(catalog, INSTANT, 'low', RADIUS));
-  expect(createParticles(catalog, INSTANT + 3 * 3_600_000, 'low', RADIUS).target).not.toEqual(createParticles(catalog, INSTANT, 'low', RADIUS).target);
+  expect(createParticles(catalog, INSTANT, 'low')).toEqual(createParticles(catalog, INSTANT, 'low'));
+  expect(createParticles(catalog, INSTANT + 3 * 3_600_000, 'low').target).not.toEqual(createParticles(catalog, INSTANT, 'low').target);
 });
 
 test('sin catálogo no se inventan estrellas', () => {
-  const p = createParticles(null, INSTANT, 'low', RADIUS);
+  const p = createParticles(null, INSTANT, 'low');
   expect(p.starCount).toBe(0);
   expect(p.count).toBe(PARTICLE_QUALITY.low.total);
 });

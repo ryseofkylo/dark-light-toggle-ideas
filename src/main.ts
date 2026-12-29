@@ -84,7 +84,7 @@ function updateSky(): void {
   const instant = skyInstant(requestedInstant(Date.now(), params.date, params.time));
   if (Math.abs(instant - sky) < 60_000) return;
   sky = instant;
-  const next = createSparks(uniforms, createParticles(catalog, instant, quality, layout.radius));
+  const next = createSparks(uniforms, createParticles(catalog, instant, quality));
   if (sparks) {
     scene.remove(sparks.mesh);
     sparks.dispose();

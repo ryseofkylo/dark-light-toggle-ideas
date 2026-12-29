@@ -12,7 +12,7 @@ export interface Particles {
   readonly starIndex: Uint32Array;
   /** 4 valores por chispa. */
   readonly seed: Float32Array;
-  /** x, y, distancia, magnitud (o -10 si no es estrella). */
+  /** x, y, distancia, magnitud (o -10 si no es estrella). Las que no son estrella se miden en radios del sol. */
   readonly target: Float32Array;
   /** Color final de la estrella, RGB lineal. */
   readonly tint: Float32Array;
@@ -38,7 +38,7 @@ export function starColor(bv: number): [number, number, number] {
   return [1 - 0.38 * cool, 1 - 0.38 * warm - 0.2 * cool, 1 - 0.68 * warm];
 }
 
-export function createParticles(catalog: Catalog | null, instant: number, quality: Quality, sunRadius: number): Particles {
+export function createParticles(catalog: Catalog | null, instant: number, quality: Quality): Particles {
   const { total, faintest } = PARTICLE_QUALITY[quality];
   const random = createRandom(SEED);
   const seed = new Float32Array(total * 4);
@@ -67,7 +67,7 @@ export function createParticles(catalog: Catalog | null, instant: number, qualit
     if (i < starCount) continue;
     // Muchas chispas cerca del sol y pocas lejos.
     const angle = random() * 2 * Math.PI;
-    const distance = sunRadius * (1.25 - 1.5 * Math.log(1 - random()));
+    const distance = 1.25 - 1.5 * Math.log(1 - random());
     target.set([Math.cos(angle) * distance, Math.sin(angle) * distance, distance, NOT_A_STAR], i * 4);
   }
   return { count: total, starCount, starIndex: Uint32Array.from(starIndex), seed, target, tint };
