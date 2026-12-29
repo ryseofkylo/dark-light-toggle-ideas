@@ -3,7 +3,8 @@ export interface Layout {
   readonly aspect: number;
   readonly grooveRadius: number;
   readonly grooveHalfWidth: number;
-  readonly radius: number;
+  readonly moonRadius: number;
+  readonly sunRadius: number;
   readonly startX: number;
   readonly sunX: number;
   readonly travel: number;
@@ -11,13 +12,16 @@ export interface Layout {
   readonly button: { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
 }
 
-const GROOVE_RATIO = 2.15;
+/** Proporciones medidas en el video de referencia. */
+const GROOVE_RATIO = 2.11;
+const MOON_RATIO = 0.874;
+const SUN_RATIO = 0.826;
 
 export function computeLayout(width: number, height: number): Layout {
   const w = Math.max(1, width);
   const h = Math.max(1, height);
   const aspect = w / h;
-  const grooveHalfWidth = Math.min(aspect * 0.84, 1.08);
+  const grooveHalfWidth = Math.min(aspect * 0.84, 0.92);
   const grooveRadius = grooveHalfWidth / GROOVE_RATIO;
   const sunX = grooveHalfWidth - grooveRadius;
   const px = h / 2;
@@ -25,7 +29,8 @@ export function computeLayout(width: number, height: number): Layout {
     aspect,
     grooveRadius,
     grooveHalfWidth,
-    radius: grooveRadius * 0.84,
+    moonRadius: grooveRadius * MOON_RATIO,
+    sunRadius: grooveRadius * SUN_RATIO,
     startX: -sunX,
     sunX,
     travel: 2 * sunX,
@@ -42,7 +47,7 @@ export function moonX(layout: Layout, progress: number): number {
   return layout.startX + layout.travel * progress;
 }
 
-/** Ángulo de una bola que rueda sin patinar, en radianes. Negativo: rueda hacia la derecha. */
+/** Giro de una bola que rueda sin patinar sobre la bandeja, en radianes: vista de arriba, su frente avanza hacia la derecha. */
 export function rollAngle(layout: Layout, progress: number): number {
-  return -(layout.travel * progress) / layout.radius;
+  return (layout.travel * progress) / layout.moonRadius;
 }

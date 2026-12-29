@@ -44,7 +44,7 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
   const state = sparkAt(NODES, {
     seed: [seed.x, seed.y, seed.z, seed.w],
     targetX: target.x, targetY: target.y, distance: target.z, isStar,
-  }, u.burst, u.radius);
+  }, u.burst, u.sunRadius);
 
   // Una estrella más brillante se ve más grande; por debajo de cierto tamaño, más tenue.
   const flux = pow(10, target.w.mul(-0.2));
@@ -72,13 +72,13 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
   material.colorNode = Fn(() => {
     const dot = smoothstep(vSize.sub(0.5), vSize.add(0.5), length(vLocal)).oneMinus();
     // La luna pasa por delante.
-    const uncovered = smoothstep(u.radius.sub(u.pixel), u.radius.add(u.pixel), length(vWorld.sub(vec2(u.moonX, 0))));
+    const uncovered = smoothstep(u.moonRadius.sub(u.pixel), u.moonRadius.add(u.pixel), length(vWorld.sub(vec2(u.moonX, 0))));
     return vec4(vColor.rgb, vColor.a.mul(dot).mul(uncovered));
   })();
 
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
-  mesh.renderOrder = 1;
+  mesh.renderOrder = 3;
   return {
     mesh,
     particles,

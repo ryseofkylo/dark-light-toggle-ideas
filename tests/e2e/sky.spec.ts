@@ -49,7 +49,7 @@ test('las estrellas dibujadas están donde dice el Observatorio Naval', async ({
     // El píxel i cubre de i a i+1: su centro está en i + 0,5.
     const x = frame.width / 2 + (l.sunX + p.x) * half - 0.5;
     const y = half - p.y * half - 0.5;
-    const hidden = Math.hypot(p.x, p.y) < l.radius + 0.03;
+    const hidden = Math.hypot(p.x, p.y) < l.moonRadius + 0.03;
     if (hidden || x < 8 || y < 8 || x > frame.width - 9 || y > frame.height - 9) continue;
     const light = findLight(frame, x, y, 4);
     expect(light.peak, s.name).toBeGreaterThan(500);
@@ -61,15 +61,20 @@ test('las estrellas dibujadas están donde dice el Observatorio Naval', async ({
 });
 
 test('sin explosión no se ve ninguna chispa, y a mitad de camino sí', async ({ page }) => {
-  const bright = (f: Frame) => {
+  // Lejos de la corona, que también brilla.
+  const bright = (f: Frame, l: Layout) => {
+    const half = f.height / 2;
     let n = 0;
-    for (let y = 0; y < f.height; y += 2) for (let x = 0; x < f.width; x += 2) if (f.at(x, y).reduce((a, b) => a + b) > 330) n++;
+    for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) {
+      const far = Math.hypot(x - f.width / 2 - l.sunX * half, y - half) > 1.8 * l.moonRadius * half;
+      if (far && f.at(x, y).reduce((a, b) => a + b) > 300) n++;
+    }
     return n;
   };
-  await open(page, 'quality=low&progress=1&burst=0');
-  expect(bright(await readFrame(page))).toBeLessThan(30);
-  await open(page, 'quality=low&progress=1&burst=0.3');
-  expect(bright(await readFrame(page))).toBeGreaterThan(1500);
+  let l = await open(page, 'quality=low&progress=1&burst=0');
+  expect(bright(await readFrame(page), l)).toBe(0);
+  l = await open(page, 'quality=low&progress=1&burst=0.3');
+  expect(bright(await readFrame(page), l)).toBeGreaterThan(1500);
 });
 
 test('de día, el cielo es el de las 22:00', async ({ page }) => {
@@ -110,12 +115,13 @@ test('ninguna chispa ni estrella se dibuja sobre la luna', async ({ page }) => {
     const l = await open(page, `quality=low&date=2026-12-29&time=22:00&progress=1&burst=${burst}`);
     const frame = await readFrame(page);
     const half = frame.height / 2;
-    const r = l.radius * half - 3;
+    // Sin el borde, donde se derrama la luz de la corona.
+    const r = l.moonRadius * half * 0.9;
     let brightest = 0;
     for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
       if (Math.hypot(x, y) < r) brightest = Math.max(brightest, frame.at(Math.round(frame.width / 2 + l.sunX * half + x), Math.round(half + y)).reduce((a, b) => a + b));
     }
-    expect(brightest).toBeLessThan(40);
+    expect(brightest).toBeLessThan(90);
   }
 });
 

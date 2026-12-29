@@ -10,6 +10,7 @@ import { initialState, isSettled, step } from './core/toggle';
 import catalogUrl from './data/stars.bin?url';
 import { bindInput } from './input';
 import { createBackdrop } from './render/backdrop';
+import { loadMaps, placeholderMaps } from './render/maps';
 import { createRenderer, gpuIdle, readFrame } from './render/renderer';
 import { createSparks } from './render/sparks';
 import { createUniforms } from './render/uniforms';
@@ -72,11 +73,27 @@ async function loadCatalog(): Promise<Catalog | null> {
 
 let catalog: Catalog | null = null;
 const loading = loadCatalog();
+const loadingMaps = loadMaps(quality).catch((error: unknown) => {
+  console.warn('No se pudieron cargar los mapas de la Luna.', error);
+  return null;
+});
 const { renderer, backend } = await createRenderer(canvas, params.forceWebGL);
-const uniforms = createUniforms();
+const uniforms = createUniforms(quality === 'low');
 const scene = new Scene();
 const camera = new OrthographicCamera();
-scene.add(createBackdrop(uniforms));
+
+/** Sin mapas la luna se ve lisa. Se espera un momento para no mostrarla así si están por llegar. */
+const real = await Promise.race([loadingMaps, new Promise<null>((resolve) => setTimeout(resolve, 5000, null))]);
+let backdrop = createBackdrop(uniforms, real ?? placeholderMaps());
+scene.add(backdrop);
+if (!real) {
+  void loadingMaps.then((late) => {
+    if (!late) return;
+    scene.remove(backdrop);
+    backdrop = createBackdrop(uniforms, late);
+    scene.add(backdrop);
+  });
+}
 
 let sky = NaN;
 let sparks: ReturnType<typeof createSparks> | null = null;
@@ -118,7 +135,7 @@ void loading.then((loaded) => {
 });
 
 function resize(): void {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 1, medium: 1.5, high: 2 }[quality]));
   renderer.setSize(innerWidth, innerHeight, false);
 }
 addEventListener('resize', resize);
@@ -128,7 +145,8 @@ function draw(): void {
   const progress = params.progress ?? state.progress;
   const burst = params.burst ?? state.burst;
   uniforms.update(layout, progress, burst, renderer.domElement.height, renderer.getPixelRatio());
-  canvas.style.opacity = String(1 - state.veil * state.veil * (3 - 2 * state.veil));
+  const still = params.progress !== null || params.burst !== null || reducedMotion.matches;
+  uniforms.time.value = params.seconds ?? (still ? 0 : performance.now() / 1000);
   if (sparks) sparks.mesh.visible = burst > 0;
   renderer.render(scene, camera);
 }
@@ -142,6 +160,8 @@ function frame(now: number): void {
   last = now;
   showPendingSky();
   uniforms.skyFade.value = Math.min(1, uniforms.skyFade.value + elapsed);
+  // El fundido no espera a la placa de video.
+  canvas.style.opacity = String(1 - state.veil * state.veil * (3 - 2 * state.veil));
   if (busy) return;
   draw();
   if (renderer.info.render.drawCalls > 0) frames++;

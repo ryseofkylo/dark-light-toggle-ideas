@@ -9,12 +9,12 @@ test.each(sizes)('en %i×%i el hueco entra en pantalla y las bolas entran en el 
   expect(l.button.top).toBeGreaterThanOrEqual(0);
   expect(l.button.left + l.button.width).toBeLessThanOrEqual(w + 1e-9);
   expect(l.button.top + l.button.height).toBeLessThanOrEqual(h + 1e-9);
-  expect(l.radius).toBeLessThan(l.grooveRadius);
+  expect(l.moonRadius).toBeLessThan(l.grooveRadius);
   expect(moonX(l, 1)).toBeCloseTo(l.sunX, 12);
   expect(moonX(l, 0)).toBeCloseTo(-l.sunX, 12);
 });
 
 test('la luna rueda sin patinar', () => {
   const l = computeLayout(1920, 1080);
-  expect(-rollAngle(l, 1) * l.radius).toBeCloseTo(l.travel, 12);
+  expect(rollAngle(l, 1) * l.moonRadius).toBeCloseTo(l.travel, 12);
 });

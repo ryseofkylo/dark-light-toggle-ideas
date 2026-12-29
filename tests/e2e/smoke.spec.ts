@@ -8,11 +8,18 @@ test('la página dibuja con el backend esperado', async ({ page }, info) => {
   await expect(html).toHaveAttribute('data-backend', info.project.name);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __eclipse: { frames(): number } }).__eclipse.frames())).toBeGreaterThan(2);
   const frame = await readFrame(page);
-  expect(frame.at(10, 10)).toEqual([236, 228, 212]);
+  // Cerámica crema en las esquinas: clara, y más cálida que gris.
+  for (const [x, y] of [[10, 10], [630, 350]] as const) {
+    const [r = 0, g = 0, b = 0] = frame.at(x, y);
+    expect(r).toBeGreaterThan(225);
+    expect(r - g).toBeGreaterThan(3);
+    expect(g - b).toBeGreaterThan(4);
+  }
   // En este entorno la presentación del canvas WebGPU sale negra (ver docs/PROGRESS.md), así que
   // la llegada a la pantalla solo se comprueba en WebGL 2.
   if (info.project.name === 'webgl2') {
-    expect(await meanColor(page, await page.screenshot({ clip: { x: 0, y: 0, width: 40, height: 40 } }))).toEqual([236, 228, 212]);
+    const shown = await meanColor(page, await page.screenshot({ clip: { x: 0, y: 0, width: 20, height: 20 } }));
+    frame.at(10, 10).forEach((v, i) => { expect(Math.abs(v - (shown[i] ?? 0))).toBeLessThanOrEqual(3); });
   }
 });
 

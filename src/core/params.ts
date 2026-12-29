@@ -7,6 +7,8 @@ export interface Params {
   readonly time: string | null;
   readonly progress: number | null;
   readonly burst: number | null;
+  /** Reloj de la superficie solar, en segundos. */
+  readonly seconds: number | null;
   readonly quality: Quality | null;
   readonly forceWebGL: boolean;
 }
@@ -36,12 +38,14 @@ export function parseParams(q: Query): Params {
   const date = get('date');
   const time = get('time');
   const quality = get('quality');
+  const seconds = get('seconds');
   return {
     test,
     date: date !== null && isRealDate(date) ? date : null,
     time: time !== null && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : null,
     progress: unit(get('progress')),
     burst: unit(get('burst')),
+    seconds: seconds !== null && /^\d{1,5}(\.\d+)?$/.test(seconds) ? Number(seconds) : null,
     quality: quality === 'low' || quality === 'medium' || quality === 'high' ? quality : null,
     forceWebGL: get('backend') === 'webgl',
   };

@@ -49,6 +49,13 @@ const cases = [
   ['imagen: corte seco con movimiento reducido', 'src/main.ts', swap('String(1 - state.veil * state.veil * (3 - 2 * state.veil))', "'1'"), TOGGLE, FAILED_E2E],
   ['imagen: tema de la página fijo', 'src/main.ts', swap("state.checked ? 'dark' : 'light'", "'light'"), TOGGLE, FAILED_E2E],
 
+  ['luz: anochecer lineal, sin mirar el eclipse', 'src/core/ambience.ts', swap('ambientAt(Math.max(covered, night))', 'ambientAt(Math.max(progress, night))'), UNIT, FAILED_UNIT],
+  ['luz: día de golpe al volver', 'src/core/ambience.ts', swap('Math.max(covered, night)', 'covered'), UNIT, FAILED_UNIT],
+  ['luz: área tapada mal calculada', 'src/core/ambience.ts', swap('moon ** 2 * b - kite', 'moon ** 2 * b - kite / 2'), UNIT, FAILED_UNIT],
+  ['luz: fondo frío de día', 'src/core/ambience.ts', swap('srgb(233, 227, 219)', 'srgb(219, 227, 233)'), E2E, FAILED_E2E],
+  ['luna: rueda al revés', 'src/core/layout.ts', swap('return (layout.travel', 'return -(layout.travel'), UNIT, FAILED_UNIT],
+  ['luna: radio del sol en la luna', 'src/render/uniforms.ts', swap('= layout.moonRadius', '= layout.sunRadius'), TOGGLE, FAILED_E2E],
+  ['luna: mapa invertido', 'src/render/moon.ts', swap('latitude.add(0.5)', 'latitude.negate().add(0.5)'), 'npm run build && npx playwright test moon --project=webgl2 -x', FAILED_E2E],
   ['gestos: arrastre con movimiento reducido', 'src/core/toggle.ts', swap('s.dragging ? s.progress : target;', 'target;'), UNIT, FAILED_UNIT],
   ['cielo: sin precesión', 'src/core/astro.ts', swap("frame === 'j2000' ? precession(ms) :", ''), UNIT, FAILED_UNIT],
   ['cielo: longitud con signo cambiado', 'src/core/astro.ts', swap('+ longitude * DEG', '- longitude * DEG'), UNIT, FAILED_UNIT],

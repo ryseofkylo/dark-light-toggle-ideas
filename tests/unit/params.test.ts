@@ -4,20 +4,20 @@ import { parseParams as parse } from '../../src/core/params';
 const parseParams = (search: string) => parse(new URLSearchParams(search));
 
 test('en modo de prueba se fijan todos los valores', () => {
-  expect(parseParams('?test=1&date=2026-12-29&time=22:00&progress=0.5&burst=0&quality=low&backend=webgl')).toEqual({
-    test: true, date: '2026-12-29', time: '22:00', progress: 0.5, burst: 0, quality: 'low', forceWebGL: true,
+  expect(parseParams('?test=1&date=2026-12-29&time=22:00&progress=0.5&burst=0&seconds=2.5&quality=low&backend=webgl')).toEqual({
+    test: true, date: '2026-12-29', time: '22:00', progress: 0.5, burst: 0, seconds: 2.5, quality: 'low', forceWebGL: true,
   });
 });
 
 test.each(['', '&test=0', '&test='])('sin test=1 se ignoran (%s)', (suffix) => {
-  const p = parseParams(`?date=2026-12-29&time=22:00&progress=0.5&burst=0.5&quality=low&backend=webgl${suffix}`);
-  expect(p).toEqual({ test: false, date: null, time: null, progress: null, burst: null, quality: null, forceWebGL: false });
+  const p = parseParams(`?date=2026-12-29&time=22:00&progress=0.5&burst=0.5&seconds=3&quality=low&backend=webgl${suffix}`);
+  expect(p).toEqual({ test: false, date: null, time: null, progress: null, burst: null, seconds: null, quality: null, forceWebGL: false });
 });
 
 test('los valores inválidos se descartan y los números se acotan', () => {
   expect(parseParams('?test=1&date=0001-01-01').date).toBeNull();
-  const p = parseParams('?test=1&date=2026-02-30&time=25:00&progress=9&burst=x&quality=ultra');
-  expect(p).toMatchObject({ date: null, time: null, progress: 1, burst: null, quality: null });
+  const p = parseParams('?test=1&date=2026-02-30&time=25:00&progress=9&burst=x&seconds=-1&quality=ultra');
+  expect(p).toMatchObject({ date: null, time: null, progress: 1, burst: null, seconds: null, quality: null });
 });
 
 test('acepta las tres calidades y acota por abajo', () => {

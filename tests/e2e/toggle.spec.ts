@@ -27,7 +27,7 @@ async function expectSettled(page: Page, checked: boolean, realTime = false): Pr
   const l = await layout(page);
   const px = frame.height / 2;
   const sun = frame.at(Math.round(frame.width / 2 + l.sunX * px), Math.round(px)).reduce((a, b) => a + b);
-  if (checked) expect(sun, 'la luna negra tapa el sol').toBeLessThan(40);
+  if (checked) expect(sun, 'la luna oscura tapa el sol').toBeLessThan(60);
   else expect(sun, 'el sol está a la vista').toBeGreaterThan(350);
 }
 
@@ -117,6 +117,7 @@ for (const [count, checked] of [[20, false], [21, true]] as const) {
 test('cambio de tamaño en reposo y durante el arrastre', async ({ page }) => {
   await open(page);
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await layout(page)).aspect).toBeCloseTo(390 / 844, 5);
   await drag(page, 0, 0.5, false);
   await page.setViewportSize({ width: 800, height: 400 });
   await expect.poll(async () => (await layout(page)).aspect).toBeCloseTo(2, 5);
@@ -214,31 +215,24 @@ test('un arrastre veloz, con uno o dos eventos, también cambia', async ({ page 
 test('la luna dibujada y el botón están donde dice el estado', async ({ page }) => {
   for (const [width, height] of [[640, 360], [360, 640]] as const) {
     await page.setViewportSize({ width, height });
-    await page.goto('/?test=1&quality=low&progress=0.4&burst=0');
+    await page.goto('/?test=1&quality=low&progress=0.9&burst=0');
     await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
     const frame = await readFrame(page);
     const sum = (x: number, y: number) => frame.at(Math.round(x), Math.round(y)).reduce((a, b) => a + b);
     const box = await page.getByRole('switch').boundingBox();
     if (!box) throw new Error('Sin botón');
     const y = box.y + box.height / 2;
-    // El hueco: hay un borde en los cuatro lados del botón.
-    const outside = sum(2, 2);
-    expect(sum(box.x - 3, y)).toBe(outside);
-    expect(sum(box.x + box.width + 3, y)).toBe(outside);
-    expect(sum(width / 2, box.y - 3)).toBe(outside);
-    expect(sum(width / 2, box.y + box.height + 3)).toBe(outside);
-    expect(sum(box.x + 4, y)).not.toBe(outside);
-    expect(sum(box.x + box.width - 4, y)).not.toBe(outside);
-    // La luna es lo más oscuro del hueco: se busca su centro en la fila del medio.
-    const groove = sum(box.x + 4, y);
+    // El hueco cae en sombra justo en el borde del botón: a la izquierda y arriba.
+    expect(sum(box.x - 3, y) - sum(box.x + 3, y)).toBeGreaterThan(30);
+    expect(sum(width / 2 - 20, box.y - 3) - sum(width / 2 - 20, box.y + 3)).toBeGreaterThan(30);
+    // Del sol queda una medialuna: empieza donde termina la luna y termina en su propio borde.
     let [first, last] = [Infinity, -Infinity];
-    for (let x = Math.ceil(box.x) + 4; x < box.x + box.width - 4; x++) {
-      if (sum(x, y) < groove - 60) { first = Math.min(first, x); last = Math.max(last, x); }
-    }
+    for (let x = 0; x < width; x++) if (sum(x, y) > 550) { first = Math.min(first, x); last = Math.max(last, x); }
     const l = await layout(page);
-    const expected = width / 2 + (-l.sunX + l.travel * 0.4) * (height / 2);
-    expect(Math.abs((first + last) / 2 - expected)).toBeLessThan(2);
-    expect(Math.abs(last - first - l.radius * height)).toBeLessThan(4);
+    const moonEdge = width / 2 + (-l.sunX + l.travel * 0.9 + l.moonRadius) * (height / 2);
+    const sunEdge = width / 2 + (l.sunX + l.sunRadius) * (height / 2);
+    expect(Math.abs(first - moonEdge)).toBeLessThan(1.6);
+    expect(Math.abs(last + 1 - sunEdge)).toBeLessThan(1.6);
   }
 });
 

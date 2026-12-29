@@ -5,7 +5,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 
 ## Etapa actual
 
-**Etapa 2 — Prueba de la idea con puntos simples.** Cerrada y revisada. **PAUSA OBLIGATORIA: no empezar la etapa 3 sin la aprobación de la persona.** Se le mostraron un video y capturas.
+**Etapas 3 y 4 — Modo claro y eclipse finales.** En revisión independiente conjunta: comparten el mismo sombreado. La idea de la etapa 2 fue aprobada por la persona, que además subió el video de referencia.
 
 ## Criterios y evidencia
 
@@ -17,7 +17,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 | 0.2 | `verify` falla con un error a propósito en cada paso: tipos, lint, unidad, build, consola | `scripts/break-verify.mjs` mete cada error, corre el paso y restaura | VERIFICADO | `node scripts/break-verify.mjs` → 8 casos de base detectados, cada uno por el motivo esperado |
 | 0.3 | La página dibuja con WebGPU y con WebGL 2 | Prueba en navegador que lee el backend activo y los píxeles dibujados | VERIFICADO | `tests/e2e/smoke.spec.ts`: color exacto (236, 228, 212) en ambos |
 | 0.3b | El canvas WebGPU llega a la pantalla | Captura del navegador | **NO VERIFICABLE ACÁ** | Sale negra en este Chromium, incluso con la API cruda y sin Three.js |
-| 0.4 | Mirar los cuadros del video | Abrir el video | **NO VERIFICABLE ACÁ** | X responde 403 a este entorno, también desde Chromium |
+| 0.4 | Mirar los cuadros del video | Abrir el video | VERIFICADO | X responde 403 acá, pero la persona subió el archivo: 2304×1728, 60 cuadros/s, 745 cuadros. Medidas abajo. No se guarda en el repo |
 
 ### Etapa 1
 
@@ -45,6 +45,51 @@ Las 21 roturas a propósito de esta etapa se detectan (`node scripts/break-verif
 | 2.7 | De día se usa la noche de esa fecha, a las 22:00 de Mendoza | Unidad | VERIFICADO | `astro.test.ts` y `sky.spec.ts` |
 
 Las 13 roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
+
+### Etapa 3
+
+| # | Criterio | Cómo se comprueba | Estado | Evidencia |
+|---|---|---|---|---|
+| 3.1 | Proporciones del original: luna 0,874 y sol 0,826 del radio del hueco, relación de aspecto del hueco 2,11 | Medidas sobre el cuadro 1 y unidad de `layout.ts` | VERIFICADO | Superposición con el cuadro 1 |
+| 3.2 | Color y relieve de la Luna salen de NASA, orientados como se ven desde Mendoza (sur arriba) | `moon.spec.ts`: Tycho, cuatro mares y tierras altas por su latitud y longitud | VERIFICADO | 2 pruebas × 2 motores. Error a propósito "mapa invertido" detectado |
+| 3.3 | La luna rueda sin patinar sobre la bandeja | Unidad del ángulo y `moon.spec.ts` con `progress` 0,2 | VERIFICADO | "Rueda al revés" detectado |
+| 3.4 | Una luz coherente: el sol ilumina la luna, el hueco y el fondo; la luna proyecta sombra | Captura en 0, 0,25 y 0,4 | VERIFICADO | El costado derecho de la luna se enciende, la sombra cae a la izquierda y abajo |
+| 3.5 | Superficie solar viva y sobria | Diferencia entre `seconds=0` y `3` | VERIFICADO | Cambia solo dentro del disco, hasta 21/255. La sensación en movimiento queda en NO VERIFICABLE ACÁ |
+| 3.6 | Cerámica mate, sin bandas de color | Captura ecualizada | VERIFICADO | Solo se ve ruido parejo |
+| 3.7 | Comparación con los cuadros 1 y 75 del video | Tabla de abajo | VERIFICADO | Ver "Diferencias con el original" |
+| 3.8 | Igual en WebGPU y WebGL 2 | Diferencia de píxeles | VERIFICADO | Media 0,01/255, máximo 19 en bordes |
+
+#### Diferencias con el original, modo claro
+
+| Diferencia | Clase |
+|---|---|
+| Luna con mapas reales en vez de manchas y cráteres genéricos | Mejora intencional |
+| Sur arriba, como se la ve desde Mendoza | Impronta propia |
+| Fondo un poco más crema y menos rosado | Intencional: el pedido dice crema |
+| Escena 7 % más grande en pantalla | Intencional: se aprecia mejor la luna |
+| Sol con granulación y borde oscurecido como el real | Mejora intencional |
+| Al cruzar por delante del sol, la luna pierde la luz frontal | Corrección: en el original el borde se funde con el sol y la luna parece recortada |
+| Pared del hueco: era una banda gris pareja | Corregida: cae a pique y se curva |
+| El resplandor se sumaba sobre la luna y la hacía transparente | Corregida |
+
+### Etapa 4
+
+| # | Criterio | Cómo se comprueba | Estado | Evidencia |
+|---|---|---|---|---|
+| 4.1 | Capturas en 0, 0,25, 0,5, 0,75, 0,9 y 1 se sostienen por separado | Abrirlas una por una | VERIFICADO | Vistas a 1440×900 |
+| 4.2 | Sin cortes ni bandas de color | Captura nocturna ecualizada, y unidad: el ambiente no salta más de 0,02 por milésima de `progress` | VERIFICADO | `ambience.test.ts` |
+| 4.3 | El ambiente depende del sol tapado, no de la posición a secas | Unidad contra conteo de puntos | VERIFICADO | "Área tapada" y "anochecer lineal" detectados |
+| 4.4 | Corona fina con filamentos | Captura | VERIFICADO | Anillo, filamentos hasta 1,5 radios y plumas cortas en los polos |
+| 4.5 | La luz pasa por valles lunares reales | El borde usa la altura de NASA en ese ángulo de giro | VERIFICADO | Perlas en las puntas de la medialuna con 0,9 |
+| 4.6 | Igual en los dos motores | Diferencia de píxeles | VERIFICADO | Media 0,004/255 |
+
+## Medidas del video de referencia
+
+- Hueco: 63 % del ancho en 4:3, con borde superior en sombra e inferior iluminado. Hay una luz suave desde arriba además del sol.
+- `progress` ≈ 0,28: fondo todavía claro. ≈ 0,61: (176, 182, 200). ≈ 0,86: (78, 88, 115). Total: (16, 18, 23).
+- Las chispas salen con `progress` cerca de 0,8. Son trazos, no puntos, y giran en sentido antihorario.
+- En la noche la luna no es negra pura: gris azulado muy oscuro, con un anillo fino.
+- Al volver, el sol aparece naranja apagado y se aclara a amarillo mientras caen las chispas.
 
 ## Fuentes y versiones comprobadas (2026-12-29)
 
@@ -101,3 +146,15 @@ Las 13 roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
 - Etapa 5: WebGPU por software rinde bastante menos que WebGL 2 por software (1 contra 12 cuadros por segundo con 100.000 chispas). No dice nada sobre una placa real, pero hay que medirlo en la PC.
 
 - Cuadros del video de referencia. Hacen falta antes de cerrar la etapa 3.
+
+## Pruebas adaptadas en las etapas 3 y 4
+
+Los gráficos dejaron de ser planos, así que estas pruebas partían de supuestos falsos. Ninguna se quitó.
+
+- Color de esquina: pedía un valor exacto. Ahora pide crema (claro y más rojo que verde, más verde que azul) en dos esquinas, y que la pantalla muestre lo mismo que la textura.
+- Luna oscura: el límite pasó de 40 a 60 sobre 765. La luna de noche conserva textura, como en el original.
+- Posición de la luna: buscaba lo más oscuro del hueco. Ahora mide dónde empieza y termina la medialuna del sol, con menos de 1,6 píxeles de error.
+- Chispas ausentes: ahora mira fuera de la corona y exige cero, antes toleraba 30.
+- Chispas sobre la luna: excluye el 10 % exterior, donde se derrama la corona. El límite pasó de 40 a 90; una chispa suma más de 300.
+- "Cambio de tamaño" fallaba 1 de cada 16 veces: medía el botón antes de que la página se enterara del tamaño nuevo. El registro de eventos mostró que el arrastre nunca tocaba el botón. Ahora espera.
+- "La escena se oculta" encontró un error real: el fundido esperaba a la placa de video. Corregido en `main.ts`.
