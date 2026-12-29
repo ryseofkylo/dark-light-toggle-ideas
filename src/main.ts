@@ -13,7 +13,7 @@ import { bindInput } from './input';
 import type { LoadedMaps } from './render/maps';
 import { loadMaps } from './render/maps';
 import type { Stage, View } from './render/stage';
-import { createStage } from './render/stage';
+import { createStage, DeviceLost } from './render/stage';
 import { createSound } from './sound';
 import { createStats } from './stats';
 
@@ -27,6 +27,8 @@ function find<K extends keyof HTMLElementTagNameMap>(tag: K, id: string): HTMLEl
 const params = parseParams(new URLSearchParams(location.search));
 /** En pantallas táctiles se empieza por el nivel medio. Después manda la velocidad medida. */
 let governor = startGovernor(params.quality ?? (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high'));
+/** La calidad que se está dibujando. `governor` puede haber decidido ya otra. */
+let applied = governor.quality;
 let canvas = find('canvas', 'scene');
 const button = find('button', 'switch');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -76,17 +78,21 @@ async function loadCatalog(): Promise<Catalog | null> {
 
 let catalog: Catalog | null = null;
 let maps: LoadedMaps | null = null;
+let lightMaps: LoadedMaps | null = null;
 let particles: Particles | null = null;
 let sky = NaN;
 let skyFade = 1;
 const loading = loadCatalog();
+const wantsLarge = (): boolean => governor.quality === 'high';
 /** Primero los mapas livianos. Los grandes llegan después y solo con calidad alta. */
 async function loadMoon(): Promise<void> {
   try {
-    maps = await loadMaps('medium');
-    if (governor.quality !== 'high') return;
+    maps = lightMaps = await loadMaps('medium');
+    if (!wantsLarge()) return;
     await firstDraw;
-    maps = await loadMaps('high');
+    const large = await loadMaps('high');
+    // La calidad pudo bajar durante la descarga.
+    if (wantsLarge()) maps = large;
   } catch (error) {
     console.warn('No se pudieron cargar los mapas de la Luna.', error);
   }
@@ -126,6 +132,7 @@ void loading.then((loaded) => {
 
 let stage: Stage | null = null;
 let losses = 0;
+let lastLoss = -Infinity;
 
 /** Arma la escena en la placa de video. Si la placa se pierde, vuelve a empezar con un canvas nuevo. */
 async function startStage(): Promise<void> {
@@ -136,19 +143,10 @@ async function startStage(): Promise<void> {
     onLost: () => {
       stage = null;
       next.dispose();
-      losses++;
-      document.documentElement.dataset.losses = String(losses);
-      if (losses > 4) {
-        console.warn('La placa de video se perdió demasiadas veces: el interruptor sigue sin dibujo.');
-        return;
-      }
-      const fresh = canvas.cloneNode() as HTMLCanvasElement;
-      canvas.replaceWith(fresh);
-      canvas = fresh;
-      setTimeout(() => { startStage().catch(reportStart); }, 250 * losses);
+      restart();
     },
   });
-  next.setQuality(governor.quality);
+  next.setQuality(applied);
   next.setMaps(maps);
   if (particles) next.setParticles(particles);
   stage = next;
@@ -157,8 +155,28 @@ async function startStage(): Promise<void> {
   document.documentElement.dataset.backend = next.backend;
 }
 
-/** Sin dibujo, el interruptor y el color de la página siguen andando. */
+/** Empieza de nuevo con un canvas limpio, cada vez con más espera. Pérdidas muy separadas no se suman. */
+function restart(): void {
+  if (performance.now() - lastLoss > 60_000) losses = 0;
+  lastLoss = performance.now();
+  losses++;
+  document.documentElement.dataset.losses = String(losses);
+  if (losses > 4) {
+    reportStart('La placa de video se perdió demasiadas veces.');
+    return;
+  }
+  const fresh = canvas.cloneNode() as HTMLCanvasElement;
+  canvas.replaceWith(fresh);
+  canvas = fresh;
+  setTimeout(() => { startStage().catch(reportStart); }, 250 * losses);
+}
+
+/** Sin dibujo, el interruptor sigue andando con formas simples hechas en CSS. */
 function reportStart(error: unknown): void {
+  if (error instanceof DeviceLost) {
+    restart();
+    return;
+  }
   document.documentElement.dataset.backend = 'none';
   console.warn('No se pudo iniciar el dibujo.', error);
 }
@@ -178,26 +196,28 @@ let clock = 0;
 let frames = 0;
 let busy = false;
 let last = performance.now();
+let density = devicePixelRatio;
+let skyChecked = last;
 const sound = createSound();
 
 const stats = params.stats
   ? createStats(() => {
       if (!stage) return 'sin dibujo';
       const { width, height } = stage.size();
-      return `${stage.backend}${stage.hdr ? ' HDR' : ''}\ncalidad ${governor.quality}\n${width}×${height} px`;
+      return `${stage.backend}${stage.hdr ? ' HDR' : ''}\ncalidad ${applied}\n${width}×${height} px`;
     })
   : null;
 
-/** Baja la calidad si la placa no alcanza. Las chispas se rehacen solo cuando están dentro del sol. */
-let applied = governor.quality;
+/** Baja la calidad si la placa no alcanza. El cambio espera a que nada se mueva, y hasta entonces no se vuelve a medir. */
 function adapt(elapsed: number): void {
   if (params.test || !stage) return;
-  governor = govern(governor, elapsed);
-  if (governor.quality === applied || state.burst > 0) return;
+  if (governor.quality === applied) governor = govern(governor, elapsed);
+  if (governor.quality === applied || !isSettled(state)) return;
   applied = governor.quality;
-  sky = NaN;
-  updateSky();
-  stage.setQuality(applied);
+  // Mismo instante: de noche las estrellas que quedan no se mueven.
+  particles = createParticles(catalog, sky, applied);
+  if (maps) maps = lightMaps;
+  stage.setQuality(applied, particles);
 }
 
 function frame(now: number): void {
@@ -213,6 +233,18 @@ function frame(now: number): void {
   skyFade = Math.min(1, skyFade + elapsed);
   // El fundido no espera a la placa de video.
   canvas.style.opacity = String(1 - state.veil * state.veil * (3 - 2 * state.veil));
+  // Las formas de respaldo siguen a la luna. Cuestan un estilo, y solo si no hay dibujo.
+  if (!stage) button.style.setProperty('--progress', String(state.progress));
+  // Pasar la ventana a otro monitor cambia la densidad sin avisar con `resize`.
+  if (devicePixelRatio !== density) {
+    density = devicePixelRatio;
+    stage?.resize();
+  }
+  // El cielo se pone al día mientras nada se mueve, para no trabar el clic.
+  if (!still && !params.test && state.burst === 0 && isSettled(state) && now - skyChecked > 5000) {
+    skyChecked = now;
+    updateSky();
+  }
   if (busy || !stage) return;
   adapt(elapsed);
   // Cambiar los mapas en movimiento sería un salto.

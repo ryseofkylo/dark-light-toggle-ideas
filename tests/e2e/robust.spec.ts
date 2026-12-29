@@ -53,7 +53,7 @@ test('muchos ciclos, cada uno con otra noche, no acumulan nada en la placa', asy
 });
 
 test.describe('pérdida de la placa de video', () => {
-  test.use({ allowedConsole: { patterns: [/Context Lost/i, /CONTEXT_LOST/, /device/i] } });
+  test.use({ allowedConsole: { patterns: [/Context Lost/i, /CONTEXT_LOST/, /device/i, /^No se pudo iniciar el dibujo/] } });
 
   test('la escena se rearma sola y conserva el estado', async ({ page }) => {
     await open(page);
@@ -71,6 +71,34 @@ test.describe('pérdida de la placa de video', () => {
     // Después de dos pérdidas se usa el camino más seguro.
     await expect(page.locator('html')).toHaveAttribute('data-backend', 'webgl2');
   });
+
+  test('si se pierde una y otra vez, queda el interruptor simple', async ({ page }) => {
+    test.slow();
+    await open(page, '&backend=webgl');
+    for (let loss = 1; loss <= 5; loss++) {
+      await expect.poll(() => page.evaluate(() => (window as unknown as Api).__eclipse.memory()?.total ?? 0), { timeout: 20_000 }).toBeGreaterThan(0);
+      await page.evaluate(() => { (window as unknown as Api).__eclipse.lose(); });
+      await expect(page.locator('html')).toHaveAttribute('data-losses', String(loss));
+    }
+    await expect(page.locator('html')).toHaveAttribute('data-backend', 'none');
+    await expect(page.locator('#scene')).toBeHidden();
+    await page.getByRole('switch').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  });
+});
+
+test('la explosión no compila nada nuevo: la placa ya tiene todo listo', async ({ page }) => {
+  await open(page, '&seconds=0');
+  const programs = () => page.evaluate(() => (window as unknown as Api).__eclipse.memory()?.programs);
+  await page.evaluate(() => { (window as unknown as Api).__eclipse.advance(0.1); });
+  await expect.poll(() => page.evaluate(() => (window as unknown as Api).__eclipse.frames())).toBeGreaterThan(2);
+  const before = await programs();
+  expect(before).toBeGreaterThan(4);
+  await page.getByRole('switch').click();
+  await page.evaluate(() => { (window as unknown as Api).__eclipse.advance(1.6); });
+  const drawn = await page.evaluate(() => (window as unknown as Api).__eclipse.frames());
+  await expect.poll(() => page.evaluate(() => (window as unknown as Api).__eclipse.frames())).toBeGreaterThan(drawn + 2);
+  expect(await programs()).toBe(before);
 });
 
 test.describe('sin placa ni WebGL', () => {

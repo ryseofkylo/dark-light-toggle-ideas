@@ -28,16 +28,23 @@ const NODES: Algebra<Float> = {
 /** Mitad del tiempo de exposición de cada trazo, en unidades de `burst`. */
 const EXPOSURE = 0.009;
 
-/** Un rectángulo por chispa: un trazo mientras vuela y un punto cuando ya es estrella. */
+/**
+ * Un rectángulo por chispa: un trazo mientras vuela y un punto cuando ya es estrella.
+ * Cada noche cambia solo los datos: rehacer el material frenaría el comienzo de la explosión.
+ */
 export function createSparks(u: SceneUniforms, particles: Particles) {
   const geometry = new InstancedBufferGeometry();
   const quad = new PlaneGeometry(2, 2);
   geometry.setAttribute('position', quad.getAttribute('position'));
   geometry.setIndex(quad.getIndex());
-  geometry.setAttribute('sparkSeed', new InstancedBufferAttribute(particles.seed, 4));
-  geometry.setAttribute('sparkTarget', new InstancedBufferAttribute(particles.target, 4));
-  geometry.setAttribute('sparkTint', new InstancedBufferAttribute(particles.tint, 3));
-  geometry.instanceCount = particles.count;
+  const attributes = {
+    seed: new InstancedBufferAttribute(particles.seed.slice(), 4),
+    target: new InstancedBufferAttribute(particles.target.slice(), 4),
+    tint: new InstancedBufferAttribute(particles.tint.slice(), 3),
+  };
+  geometry.setAttribute('sparkSeed', attributes.seed);
+  geometry.setAttribute('sparkTarget', attributes.target);
+  geometry.setAttribute('sparkTint', attributes.tint);
 
   const material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: AdditiveBlending });
   const seed = attribute<'vec4'>('sparkSeed', 'vec4');
@@ -71,12 +78,12 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
     color('#7f68ff'), smoothstep(0.42, 0.68, heat),
   );
   const sparkLight = rare.mul(1.5).add(0.05).mul(mix(1.5, 0.9, smoothstep(0, 0.35, heat))).mul(state.glow)
-    // De día alcanza con menos: sumadas sobre la cerámica clara la quemarían.
-    .mul(mix(1, 0.3, smoothstep(0.02, 0.6, u.ambient.y)));
+    // De día alcanza con menos: sumadas sobre la cerámica clara la quemarían. Sobre el sol, casi nada: lo borrarían.
+    .mul(mix(1, mix(0.03, 0.16, smoothstep(0.9, 2.6, length(vec2(state.x, state.y)).div(u.sunRadius))), smoothstep(0.02, 0.6, u.ambient.y)));
 
   const share = starLight.div(max(starLight.add(sparkLight), 1e-4));
   const size = mix(sparkSize, starSize, share).mul(u.pixelRatio).toVar();
-  const light = mix(hue, tint, share).mul(starLight.add(sparkLight));
+  const light = mix(hue, tint, share).mul(starLight.add(sparkLight)).mul(step(1e-6, u.burst));
 
   // El trazo va de la cola a la cabeza, con margen a los lados para el halo.
   const [head, tail] = [vec2(after.x, after.y), vec2(before.x, before.y)];
@@ -117,7 +124,15 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
   mesh.renderOrder = 3;
   return {
     mesh,
-    particles,
+    count: particles.count,
+    setParticles: (next: Particles) => {
+      for (const key of ['seed', 'target', 'tint'] as const) {
+        (attributes[key].array as Float32Array).set(next[key]);
+        attributes[key].needsUpdate = true;
+      }
+    },
+    /** Con las chispas dentro del sol se dibuja una sola, negra: así la placa ya tiene listo el programa. */
+    setFlying: (flying: boolean) => { geometry.instanceCount = flying ? particles.count : 1; },
     dispose: () => {
       geometry.dispose();
       quad.dispose();

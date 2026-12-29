@@ -24,3 +24,9 @@ test('un tirón aislado o una pestaña oculta no cuentan como placa lenta', () =
   for (let i = 0; i < 1000; i++) g = govern(g, i % 50 === 0 ? 30 : i % 45 === 0 ? 0.08 : 1 / 60);
   expect(g.quality).toBe('high');
 });
+
+test('si cada cuadro tarda más de un cuarto de segundo, también baja', () => {
+  expect(run('high', 0.3, 3)).toBe('high');
+  expect(run('high', 0.3, 4)).toBe('medium');
+  expect(run('high', 0.3, 8)).toBe('low');
+});

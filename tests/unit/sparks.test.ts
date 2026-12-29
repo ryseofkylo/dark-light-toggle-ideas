@@ -143,3 +143,10 @@ test('sin catálogo no se inventan estrellas', () => {
   expect(p.starCount).toBe(0);
   expect(p.count).toBe(PARTICLE_QUALITY.low.total);
 });
+
+test('la calidad alta lleva 100.000 chispas, y cada nivel menos que el anterior', () => {
+  expect(particles.count).toBe(100_000);
+  const [medium, low] = (['medium', 'low'] as const).map((q) => createParticles(catalog, INSTANT, q).count);
+  expect(medium).toBeLessThan(50_000);
+  expect(low).toBeLessThan(20_000);
+});

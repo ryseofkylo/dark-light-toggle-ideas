@@ -128,3 +128,43 @@ test('las estrellas no se dibujan sobre el sol', async ({ page }) => {
   // La brasa casi no tiene azul; una estrella sí.
   expect(bluest).toBeLessThan(110);
 });
+
+test('las chispas pasan por dorado, rosa y violeta, en ese orden', async ({ page }) => {
+  const count = async (burst: number) => {
+    const { frame } = await open(page, 1, burst);
+    const seen = { gold: 0, pink: 0, violet: 0 };
+    for (let i = 0; i < frame.data.length; i += 4) {
+      const [r = 0, g = 0, b = 0] = frame.data.subarray(i, i + 3);
+      if (Math.max(r, g, b) - Math.min(r, g, b) < 45) continue;
+      if (b > r) seen.violet++;
+      else if (g > b) seen.gold++;
+      else seen.pink++;
+    }
+    return seen;
+  };
+  const [early, middle, late] = [await count(0.15), await count(0.5), await count(0.7)];
+  expect(early.gold).toBeGreaterThan(10 * (early.pink + early.violet));
+  expect(middle.pink).toBeGreaterThan(middle.gold + middle.violet);
+  expect(late.violet).toBeGreaterThan(late.gold + late.pink);
+});
+
+test('las chispas iluminan la cerámica a su alrededor', async ({ page }) => {
+  // La mediana de una zona ignora los trazos y deja solo el fondo.
+  const ceramic = async (burst: number) => {
+    const at = await open(page, 1, burst);
+    const zone: number[] = [];
+    for (let x = -1.9; x < -1.3; x += 0.02) for (let y = -0.4; y < 0.4; y += 0.02) zone.push(at.pixel(x, y)[0]);
+    return zone.sort((a, b) => a - b)[zone.length >> 1] ?? 0;
+  };
+  expect(await ceramic(0.12)).toBeGreaterThan(await ceramic(0.95) + 8);
+});
+
+test('al volver, el sol no se quema: conserva su disco amarillo', async ({ page }) => {
+  // Quemado es 250 o más en el azul. En reposo mide unos 220.
+  for (const burst of [0.05, 0.1, 0.15, 0.2]) {
+    const at = await open(page, 0, burst);
+    for (const [x, y] of [[-0.7, 0], [0.7, 0], [0, 0.7], [0, -0.7]] as const) {
+      expect(at.sun(x, y)[2], `burst ${burst}`).toBeLessThan(240);
+    }
+  }
+});

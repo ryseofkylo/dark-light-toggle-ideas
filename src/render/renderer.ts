@@ -39,6 +39,7 @@ export async function createRenderer(
   canvas: HTMLCanvasElement,
   forceWebGL: boolean,
   wantHdr: boolean | null,
+  onLost: () => void,
 ): Promise<{ renderer: WebGPURenderer; backend: BackendName; hdr: boolean }> {
   // Three.js avisa por consola si pide un adaptador y no hay. Se pregunta antes para elegir en silencio.
   const webgl = forceWebGL || !(await hasAdapter());
@@ -47,6 +48,7 @@ export async function createRenderer(
   const renderer = new WebGPURenderer({
     canvas, forceWebGL: webgl, antialias: false, alpha: false, ...(hdr ? { outputType: HalfFloatType } : {}),
   });
+  renderer.onDeviceLost = onLost;
   await renderer.init();
   const isWebGPU = 'isWebGPUBackend' in renderer.backend;
   return { renderer, backend: isWebGPU ? 'webgpu' : 'webgl2', hdr: hdr && isWebGPU };

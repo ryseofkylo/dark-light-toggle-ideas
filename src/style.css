@@ -2,6 +2,7 @@
 :root { color-scheme: light; background: #ece4d4; transition: background-color 0.6s; }
 :root[data-theme='dark'] { color-scheme: dark; background: #141b29; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
+:root[data-backend='none'] #scene { display: none; }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #switch {
   position: fixed; margin: 0; padding: 0; border: 0; background: none; cursor: grab;
@@ -14,3 +15,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
   position: fixed; top: 8px; left: 8px; padding: 6px 9px; border-radius: 6px; white-space: pre; pointer-events: none;
   font: 12px/1.5 ui-monospace, Consolas, monospace; color: #fff; background: #0009;
 }
+
+/* Sin placa de video: el mismo interruptor con formas simples. */
+:root[data-backend='none'] #switch { background: #0002; box-shadow: inset 0 3px 10px #0004; }
+:root[data-backend='none'] #switch::before, :root[data-backend='none'] #switch::after {
+  content: ''; position: absolute; border-radius: 50%; aspect-ratio: 1;
+}
+:root[data-backend='none'] #switch::before { height: 82.6%; top: 8.7%; right: 4.1%; background: #ffd86b; }
+:root[data-backend='none'] #switch::after {
+  height: 87.4%; top: 6.3%; left: calc(3% + var(--progress, 0) * 52.6%); background: #8d8a86;
+}
+:root[data-backend='none'][data-theme='dark'] #switch::after { background: #0c0f16; box-shadow: 0 0 12px 2px #dfe6ff; }

@@ -8,7 +8,7 @@ Estado, decisiones y pendientes en [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Probarlo
 
-Hace falta Node 22.12 o posterior.
+Hace falta Node 22.13 o posterior de la rama 22, o Node 24 en adelante.
 
 ```powershell
 npm ci

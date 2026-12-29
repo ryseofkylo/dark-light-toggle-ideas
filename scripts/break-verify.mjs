@@ -13,6 +13,7 @@ const SKY = 'npm run build && npx playwright test sky --project=webgl2 -x';
 const TOGGLE = 'npm run build && npx playwright test toggle --project=webgl2 -x';
 const ROBUST = 'npm run build && npx playwright test robust --project=webgl2 -x';
 const SHADING = 'npm run build && npx playwright test shading --project=webgl2 -x';
+const ADAPT = 'npm run build && npx playwright test adapt --project=webgl2 -x';
 const FAILED_UNIT = /Tests\s+.*\d+ failed/;
 const FAILED_E2E = /✘/;
 const swap = (from, to) => (s) => s.replace(from, to);
@@ -60,6 +61,21 @@ const cases = [
   ['luna: mapa invertido', 'src/render/moon.ts', swap('latitude.add(0.5)', 'latitude.negate().add(0.5)'), 'npm run build && npx playwright test moon --project=webgl2 -x', FAILED_E2E],
   ['luz: chispas iluminando al revés', 'src/core/ambience.ts', swap('sparks: sparkLight(burst)', 'sparks: sparkLight(1 - burst)'), UNIT, FAILED_UNIT],
   ['chispas: una fuga por noche', 'src/render/stage.ts', swap('      sparks.dispose();\n', ''), ROBUST, FAILED_E2E],
+  ['calidad: decide pero no cambia el dibujo', 'src/main.ts', swap('stage.setQuality(applied, particles);', ''), ADAPT, FAILED_E2E],
+  ['calidad: se saltea el nivel medio', 'src/main.ts', swap('if (governor.quality === applied) governor =', 'governor ='), ADAPT, FAILED_E2E],
+  ['calidad: placa lentísima ignorada', 'src/core/governor.ts', swap('stalls < STALLS', 'true'), UNIT, FAILED_UNIT],
+  ['calidad: nunca pedir los mapas grandes', 'src/main.ts', swap('if (!wantsLarge()) return;', 'if (wantsLarge()) return;'), ADAPT, FAILED_E2E],
+  ['calidad: menos chispas en alta', 'src/core/particles.ts', swap('total: 100_000', 'total: 28_000'), UNIT, FAILED_UNIT],
+  ['cierre: HDR sin preguntar', 'src/render/stage.ts', swap('options.forceWebGL, options.hdr,', 'options.forceWebGL, true,'), 'npm run build && npx playwright test adapt --project=webgpu -x', FAILED_E2E],
+  ['cierre: ?sound=1 no hace nada', 'src/main.ts', swap('sound.set(true)', 'sound.set(false)'), ADAPT, FAILED_E2E],
+  ['cierre: el dibujo no sigue a la ventana', 'src/main.ts', swap("addEventListener('resize', () => stage?.resize());", ''), ADAPT, FAILED_E2E],
+  ['cierre: sin placa no se ve nada', 'src/style.css', swap("#switch::after {\n  height: 87.4%", "#switch::after {\n  display: none; height: 87.4%"), ADAPT, FAILED_E2E],
+  ['cierre: el canvas muerto tapa la página', 'src/style.css', swap(":root[data-backend='none'] #scene { display: none; }", ''), ROBUST, FAILED_E2E],
+  ['chispas: compilar recién al explotar', 'src/render/sparks.ts', swap('geometry.instanceCount = flying ? particles.count : 1;', 'geometry.instanceCount = particles.count; mesh.visible = flying;'), ROBUST, FAILED_E2E],
+  ['imagen: rosa y violeta cambiados', 'src/render/sparks.ts', (s) => s.replace("color('#f2508a')", "color('#X')").replace("color('#7f68ff')", "color('#f2508a')").replace("color('#X')", "color('#7f68ff')"), SHADING, FAILED_E2E],
+  ['imagen: las chispas no iluminan la cerámica', 'src/render/backdrop.ts', swap('.mul(0.085)', '.mul(0)'), SHADING, FAILED_E2E],
+  ['imagen: el sol se quema al volver', 'src/render/sparks.ts', swap('mix(0.03, 0.16,', 'mix(0.3, 0.3,'), SHADING, FAILED_E2E],
+  ['imagen: el fondo salta con movimiento reducido', 'src/style.css', swap(' transition: background-color 0.6s;', ''), TOGGLE, FAILED_E2E],
   ['cierre: no rearmar tras perder la placa', 'src/main.ts', swap('startStage().catch(reportStart); }, 250', '/* nada */ }, 250'), ROBUST, FAILED_E2E],
   ['cierre: sonido encendido de entrada', 'src/sound.ts', swap('let enabled = false;', 'let enabled = true; setTimeout(() => { apply(); });'), ROBUST, FAILED_E2E],
   ['cierre: sonido con la pestaña oculta', 'src/sound.ts', swap('enabled && !document.hidden', 'enabled'), ROBUST, FAILED_E2E],
@@ -76,7 +92,7 @@ const cases = [
   ['imagen: sol sin brasa', 'src/render/sun.ts', swap('return surfaceLight.add', 'return live.add'), SHADING, FAILED_E2E],
   ['imagen: luz ambiente del lado contrario', 'src/render/shading.ts', swap('vec3(0.24, 0.64, 0.73)', 'vec3(-0.42, 0.62, 0.66)'), SHADING, FAILED_E2E],
   ['imagen: estrellas sobre el sol', 'src/render/sparks.ts', swap('smoothstep(0.98, 1.04, length(vec2(state.x, state.y)).div(u.sunRadius))', '1'), SHADING, FAILED_E2E],
-  ['cierre: contar pausas como placa lenta', 'src/core/governor.ts', swap('seconds > 0.25 || ', ''), UNIT, FAILED_UNIT],
+  ['cierre: contar pausas como placa lenta', 'src/core/governor.ts', swap('if (seconds > STALL) {', 'if (seconds > 1e9) {'), UNIT, FAILED_UNIT],
   ['gestos: arrastre con movimiento reducido', 'src/core/toggle.ts', swap('s.dragging ? s.progress : target;', 'target;'), UNIT, FAILED_UNIT],
   ['cielo: sin precesión', 'src/core/astro.ts', swap("frame === 'j2000' ? precession(ms) :", ''), UNIT, FAILED_UNIT],
   ['cielo: longitud con signo cambiado', 'src/core/astro.ts', swap('+ longitude * DEG', '- longitude * DEG'), UNIT, FAILED_UNIT],
@@ -86,7 +102,7 @@ const cases = [
   ['cielo: crepúsculo contado como día', 'src/core/astro.ts', swap('-0.833 * DEG', '-18 * DEG'), UNIT, FAILED_UNIT],
   ['cielo: color de otra estrella', 'src/core/particles.ts', swap('catalog.bv[i]', 'catalog.bv[slot]'), UNIT, FAILED_UNIT],
   ['cielo: aceptar un catálogo alterado', 'src/core/sky.ts', swap(' || head.getUint32(8, true) !== hash', ''), UNIT, FAILED_UNIT],
-  ['cielo: no actualizar la noche', 'src/main.ts', swap('beforeBurst = updateSky;', ''), SKY, FAILED_E2E],
+  ['cielo: no actualizar la noche', 'src/main.ts', swap('Math.abs(instant - sky) < 60_000', '!Number.isNaN(sky)'), SKY, FAILED_E2E],
   ['chispas: dibujadas sobre la luna', 'src/render/sparks.ts', swap('.mul(uncovered)', ''), SKY, FAILED_E2E],
   ['chispas: no llegan a su estrella', 'src/core/trajectory.ts', swap('const left = o.pow(o.sub(one,', 'const left = o.pow(o.sub(o.num(1.05),'), UNIT, FAILED_UNIT],
   ['chispas: salto a mitad de camino', 'src/core/trajectory.ts', swap('  const c = o.cos(turn);', '  const c = o.cos(burst as unknown as number > 0.5 ? turn : o.add(turn, o.num(0.1)));'), UNIT, FAILED_UNIT],

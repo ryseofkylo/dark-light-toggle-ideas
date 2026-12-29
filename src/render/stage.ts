@@ -25,7 +25,8 @@ export interface Stage {
   readonly hdr: boolean;
   setMaps(maps: LoadedMaps | null): void;
   setParticles(particles: Particles): void;
-  setQuality(quality: Quality): void;
+  /** Cambia el nivel y, si vienen, las chispas de ese nivel. */
+  setQuality(quality: Quality, particles?: Particles): void;
   resize(): void;
   draw(view: View): void;
   idle(): Promise<void>;
@@ -44,15 +45,24 @@ export interface StageOptions {
   readonly onLost: () => void;
 }
 
+/** La placa se perdió mientras arrancaba. */
+export class DeviceLost extends Error {}
+
 const MAX_PIXEL_RATIO: Record<Quality, number> = { low: 1, medium: 1.5, high: 2 };
 
 /** Todo lo que vive en la placa de video. Si la placa se pierde, se descarta entero y se crea otro. */
 export async function createStage(canvas: HTMLCanvasElement, options: StageOptions): Promise<Stage> {
-  const { renderer, backend, hdr } = await createRenderer(canvas, options.forceWebGL, options.hdr);
   let alive = true;
-  renderer.onDeviceLost = () => {
-    if (alive) options.onLost();
-  };
+  const start = { ready: false, lost: false };
+  const { renderer, backend, hdr } = await createRenderer(canvas, options.forceWebGL, options.hdr, () => {
+    if (!start.ready) start.lost = true;
+    else if (alive) options.onLost();
+  });
+  if (start.lost) {
+    void renderer.dispose();
+    throw new DeviceLost();
+  }
+  start.ready = true;
   const scene = new Scene();
   const camera = new OrthographicCamera();
   let quality: Quality = 'high';
@@ -87,7 +97,7 @@ export async function createStage(canvas: HTMLCanvasElement, options: StageOptio
     uniforms.update(view.layout, view.progress, view.burst, renderer.domElement.height, renderer.getPixelRatio());
     uniforms.time.value = view.seconds;
     uniforms.skyFade.value = view.skyFade;
-    if (sparks) sparks.mesh.visible = view.burst > 0;
+    sparks?.setFlying(view.burst > 0);
     renderer.render(scene, camera);
   };
 
@@ -104,10 +114,12 @@ export async function createStage(canvas: HTMLCanvasElement, options: StageOptio
     },
     setParticles: (next) => {
       particles = next;
-      buildSparks();
+      if (sparks?.count === next.count) sparks.setParticles(next);
+      else buildSparks();
     },
-    setQuality: (next) => {
+    setQuality: (next, nextParticles) => {
       quality = next;
+      particles = nextParticles ?? particles;
       uniforms = createUniforms(next === 'low', hdr);
       buildBackdrop();
       buildSparks();

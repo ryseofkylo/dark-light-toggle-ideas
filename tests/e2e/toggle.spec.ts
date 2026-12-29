@@ -171,9 +171,14 @@ test.describe('movimiento reducido', () => {
     expect((await look()).opacity).toBe(1);
     await page.getByRole('switch').click();
     await expect.poll(async () => (await look()).opacity, { intervals: [20] }).toBeLessThan(0.7);
-    const before = await look();
-    await page.getByRole('switch').click();
-    expect(Math.abs((await look()).back - before.back)).toBeLessThan(110);
+    // Todo en el mismo instante de la página: si no, mediría cuánto tarda Playwright y no si hay salto.
+    const [before, after] = await page.evaluate(() => {
+      const back = () => Number(/\d+/.exec(getComputedStyle(document.documentElement).backgroundColor)?.[0]);
+      const first = back();
+      document.querySelector('button')?.click();
+      return [first, back()] as const;
+    });
+    expect(Math.abs(after - before)).toBeLessThan(5);
     await expectSettled(page, false, true);
     await expect.poll(async () => (await look()).opacity).toBe(1);
   });
