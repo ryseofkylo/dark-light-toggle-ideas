@@ -15,10 +15,12 @@ export function createUniforms() {
     roll: uniform(0),
     /** Tamaño de un píxel en unidades de la escena. */
     pixel: uniform(0),
+    /** Píxeles físicos por píxel CSS. */
+    pixelRatio: uniform(1),
   };
   return {
     ...u,
-    update(layout: Layout, progress: number, burst: number, pixelHeight: number): void {
+    update(layout: Layout, progress: number, burst: number, pixelHeight: number, pixelRatio: number): void {
       u.progress.value = progress;
       u.burst.value = burst;
       u.aspect.value = layout.aspect;
@@ -28,6 +30,7 @@ export function createUniforms() {
       u.moonX.value = moonX(layout, progress);
       u.roll.value = rollAngle(layout, progress);
       u.pixel.value = 2 / pixelHeight;
+      u.pixelRatio.value = pixelRatio;
     },
   };
 }

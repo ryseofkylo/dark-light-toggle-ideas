@@ -16,6 +16,12 @@ async function hasAdapter(): Promise<boolean> {
   }
 }
 
+/** Espera a que la placa termine lo pendiente. */
+export async function gpuIdle(renderer: WebGPURenderer): Promise<void> {
+  const { device } = renderer.backend as { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } };
+  await device?.queue.onSubmittedWorkDone();
+}
+
 export async function createRenderer(
   canvas: HTMLCanvasElement,
   forceWebGL: boolean,
@@ -48,5 +54,14 @@ export async function readFrame(
   }
   const raw = await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height);
   const data = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+  if (!('isWebGPUBackend' in renderer.backend)) {
+    // WebGL entrega las filas de abajo hacia arriba.
+    const row = width * 4;
+    for (let top = 0, bottom = (height - 1) * row; top < bottom; top += row, bottom -= row) {
+      const saved = data.slice(top, top + row);
+      data.copyWithin(top, bottom, bottom + row);
+      data.set(saved, bottom);
+    }
+  }
   return { width, height, data };
 }

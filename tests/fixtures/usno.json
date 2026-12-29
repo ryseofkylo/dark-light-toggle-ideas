@@ -1,0 +1,477 @@
+{
+ "source": "https://aa.usno.navy.mil/api/celnav?date=…&time=…&coords=-32.89,-68.84",
+ "retrieved": "2026-12-29",
+ "note": "Altura (hc) y acimut (zn) calculados por el Observatorio Naval de EE. UU., en grados y sin refracción.",
+ "samples": [
+  {
+   "utc": "2026-04-10T07:30:00Z",
+   "stars": [
+    {
+     "name": "Achernar",
+     "altitude": 5.413481,
+     "azimuth": 160.583565
+    },
+    {
+     "name": "Avior",
+     "altitude": 16.207228,
+     "azimuth": 208.154547
+    },
+    {
+     "name": "Suhail",
+     "altitude": 12.527477,
+     "azimuth": 225.835736
+    },
+    {
+     "name": "Miaplacidus",
+     "altitude": 26.134113,
+     "azimuth": 201.896488
+    },
+    {
+     "name": "Denebola",
+     "altitude": 12.32973,
+     "azimuth": 296.421918
+    },
+    {
+     "name": "Gienah",
+     "altitude": 36.155767,
+     "azimuth": 271.393995
+    },
+    {
+     "name": "Acrux",
+     "altitude": 44.485282,
+     "azimuth": 211.197163
+    },
+    {
+     "name": "Gacrux",
+     "altitude": 46.337539,
+     "azimuth": 219.347569
+    },
+    {
+     "name": "Spica",
+     "altitude": 47.055946,
+     "azimuth": 290.627436
+    },
+    {
+     "name": "Alkaid",
+     "altitude": 2.200965,
+     "azimuth": 337.930624
+    },
+    {
+     "name": "Hadar",
+     "altitude": 55.882922,
+     "azimuth": 206.692867
+    },
+    {
+     "name": "Menkent",
+     "altitude": 65.058106,
+     "azimuth": 253.182299
+    },
+    {
+     "name": "Arcturus",
+     "altitude": 31.585139,
+     "azimuth": 328.618851
+    },
+    {
+     "name": "Rigil Kentaurus",
+     "altitude": 58.562992,
+     "azimuth": 200.27476
+    },
+    {
+     "name": "Zubenelgenubi",
+     "altitude": 65.943923,
+     "azimuth": 309.485825
+    },
+    {
+     "name": "Alphecca",
+     "altitude": 29.972398,
+     "azimuth": 351.481768
+    },
+    {
+     "name": "Antares",
+     "altitude": 81.99012,
+     "azimuth": 38.417227
+    },
+    {
+     "name": "Atria",
+     "altitude": 53.318464,
+     "azimuth": 173.644347
+    },
+    {
+     "name": "Sabik",
+     "altitude": 67.702285,
+     "azimuth": 43.56989
+    },
+    {
+     "name": "Shaula",
+     "altitude": 71.817227,
+     "azimuth": 109.529852
+    },
+    {
+     "name": "Rasalhague",
+     "altitude": 40.017278,
+     "azimuth": 28.296248
+    },
+    {
+     "name": "Eltanin",
+     "altitude": 2.333048,
+     "azimuth": 16.495245
+    },
+    {
+     "name": "Kaus Australis",
+     "altitude": 61.56024,
+     "azimuth": 102.573026
+    },
+    {
+     "name": "Vega",
+     "altitude": 10.406102,
+     "azimuth": 28.659242
+    },
+    {
+     "name": "Nunki",
+     "altitude": 53.106664,
+     "azimuth": 90.933235
+    },
+    {
+     "name": "Altair",
+     "altitude": 22.447538,
+     "azimuth": 62.141568
+    },
+    {
+     "name": "Peacock",
+     "altitude": 40.597925,
+     "azimuth": 139.099833
+    },
+    {
+     "name": "Alnair",
+     "altitude": 23.17017,
+     "azimuth": 131.912976
+    },
+    {
+     "name": "Fomalhaut",
+     "altitude": 6.215265,
+     "azimuth": 121.27488
+    }
+   ]
+  },
+  {
+   "utc": "2026-07-01T01:00:00Z",
+   "stars": [
+    {
+     "name": "Achernar",
+     "altitude": 1.656313,
+     "azimuth": 168.981605
+    },
+    {
+     "name": "Canopus",
+     "altitude": 6.366098,
+     "azimuth": 208.218316
+    },
+    {
+     "name": "Avior",
+     "altitude": 23.460226,
+     "azimuth": 212.963702
+    },
+    {
+     "name": "Suhail",
+     "altitude": 23.267105,
+     "azimuth": 232.052357
+    },
+    {
+     "name": "Miaplacidus",
+     "altitude": 31.689705,
+     "azimuth": 203.869314
+    },
+    {
+     "name": "Alphard",
+     "altitude": 10.562571,
+     "azimuth": 266.318699
+    },
+    {
+     "name": "Regulus",
+     "altitude": 7.546328,
+     "azimuth": 289.396868
+    },
+    {
+     "name": "Denebola",
+     "altitude": 24.358527,
+     "azimuth": 308.2016
+    },
+    {
+     "name": "Gienah",
+     "altitude": 50.268294,
+     "azimuth": 282.2326
+    },
+    {
+     "name": "Acrux",
+     "altitude": 51.41985,
+     "azimuth": 206.536372
+    },
+    {
+     "name": "Gacrux",
+     "altitude": 54.977069,
+     "azimuth": 214.637937
+    },
+    {
+     "name": "Spica",
+     "altitude": 59.41691,
+     "azimuth": 309.459521
+    },
+    {
+     "name": "Alkaid",
+     "altitude": 6.354975,
+     "azimuth": 348.201104
+    },
+    {
+     "name": "Hadar",
+     "altitude": 60.93722,
+     "azimuth": 194.023376
+    },
+    {
+     "name": "Menkent",
+     "altitude": 78.573484,
+     "azimuth": 247.891806
+    },
+    {
+     "name": "Arcturus",
+     "altitude": 37.002418,
+     "azimuth": 346.895439
+    },
+    {
+     "name": "Rigil Kentaurus",
+     "altitude": 61.759464,
+     "azimuth": 185.032472
+    },
+    {
+     "name": "Zubenelgenubi",
+     "altitude": 73.14826,
+     "azimuth": 352.780262
+    },
+    {
+     "name": "Alphecca",
+     "altitude": 29.911509,
+     "azimuth": 8.967721
+    },
+    {
+     "name": "Antares",
+     "altitude": 69.481812,
+     "azimuth": 77.737772
+    },
+    {
+     "name": "Atria",
+     "altitude": 50.616298,
+     "azimuth": 164.87262
+    },
+    {
+     "name": "Sabik",
+     "altitude": 55.83444,
+     "azimuth": 67.857686
+    },
+    {
+     "name": "Shaula",
+     "altitude": 58.323105,
+     "azimuth": 108.703303
+    },
+    {
+     "name": "Rasalhague",
+     "altitude": 31.402668,
+     "azimuth": 45.753777
+    },
+    {
+     "name": "Kaus Australis",
+     "altitude": 47.784388,
+     "azimuth": 106.725329
+    },
+    {
+     "name": "Vega",
+     "altitude": 2.431852,
+     "azimuth": 39.242217
+    },
+    {
+     "name": "Nunki",
+     "altitude": 38.93723,
+     "azimuth": 98.914152
+    },
+    {
+     "name": "Altair",
+     "altitude": 9.292509,
+     "azimuth": 72.943806
+    },
+    {
+     "name": "Peacock",
+     "altitude": 31.358942,
+     "azimuth": 140.42555
+    },
+    {
+     "name": "Alnair",
+     "altitude": 13.061211,
+     "azimuth": 137.864012
+    }
+   ]
+  },
+  {
+   "utc": "2026-12-30T01:00:00Z",
+   "stars": [
+    {
+     "name": "Alpheratz",
+     "altitude": 16.108252,
+     "azimuth": 322.400489
+    },
+    {
+     "name": "Ankaa",
+     "altitude": 58.944769,
+     "azimuth": 241.599297
+    },
+    {
+     "name": "Diphda",
+     "altitude": 56.466941,
+     "azimuth": 288.384148
+    },
+    {
+     "name": "Achernar",
+     "altitude": 62.203219,
+     "azimuth": 203.43622
+    },
+    {
+     "name": "Hamal",
+     "altitude": 32.277755,
+     "azimuth": 346.459841
+    },
+    {
+     "name": "Acamar",
+     "altitude": 82.689955,
+     "azimuth": 178.953757
+    },
+    {
+     "name": "Menkar",
+     "altitude": 52.894111,
+     "azimuth": 2.108205
+    },
+    {
+     "name": "Mirfak",
+     "altitude": 6.922716,
+     "azimuth": 4.478272
+    },
+    {
+     "name": "Aldebaran",
+     "altitude": 35.190185,
+     "azimuth": 29.373349
+    },
+    {
+     "name": "Rigel",
+     "altitude": 49.793283,
+     "azimuth": 59.809824
+    },
+    {
+     "name": "Capella",
+     "altitude": 4.970626,
+     "azimuth": 23.581101
+    },
+    {
+     "name": "Bellatrix",
+     "altitude": 37.315687,
+     "azimuth": 48.764867
+    },
+    {
+     "name": "Elnath",
+     "altitude": 19.006495,
+     "azimuth": 34.282587
+    },
+    {
+     "name": "Alnilam",
+     "altitude": 41.048887,
+     "azimuth": 57.96347
+    },
+    {
+     "name": "Betelgeuse",
+     "altitude": 31.583936,
+     "azimuth": 54.695577
+    },
+    {
+     "name": "Canopus",
+     "altitude": 48.483431,
+     "azimuth": 134.335255
+    },
+    {
+     "name": "Sirius",
+     "altitude": 36.526111,
+     "azimuth": 87.031416
+    },
+    {
+     "name": "Adhara",
+     "altitude": 38.862921,
+     "azimuth": 102.742353
+    },
+    {
+     "name": "Procyon",
+     "altitude": 13.293583,
+     "azimuth": 74.768012
+    },
+    {
+     "name": "Avior",
+     "altitude": 32.271923,
+     "azimuth": 143.742158
+    },
+    {
+     "name": "Suhail",
+     "altitude": 20.27091,
+     "azimuth": 129.469742
+    },
+    {
+     "name": "Miaplacidus",
+     "altitude": 29.399001,
+     "azimuth": 156.731924
+    },
+    {
+     "name": "Acrux",
+     "altitude": 10.689567,
+     "azimuth": 163.758659
+    },
+    {
+     "name": "Gacrux",
+     "altitude": 5.257576,
+     "azimuth": 161.159709
+    },
+    {
+     "name": "Hadar",
+     "altitude": 4.018503,
+     "azimuth": 173.517915
+    },
+    {
+     "name": "Rigil Kentaurus",
+     "altitude": 3.899017,
+     "azimuth": 177.911119
+    },
+    {
+     "name": "Atria",
+     "altitude": 14.059881,
+     "azimuth": 190.027429
+    },
+    {
+     "name": "Peacock",
+     "altitude": 23.055121,
+     "azimuth": 216.304241
+    },
+    {
+     "name": "Enif",
+     "altitude": 4.226869,
+     "azimuth": 284.782931
+    },
+    {
+     "name": "Alnair",
+     "altitude": 34.884435,
+     "azimuth": 232.556789
+    },
+    {
+     "name": "Fomalhaut",
+     "altitude": 39.359158,
+     "azimuth": 256.845514
+    },
+    {
+     "name": "Markab",
+     "altitude": 16.4869,
+     "azimuth": 301.346582
+    }
+   ]
+  }
+ ]
+}

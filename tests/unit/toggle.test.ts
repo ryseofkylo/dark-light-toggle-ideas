@@ -125,3 +125,44 @@ test('con movimiento reducido la escena cambia solo cuando está oculta', () => 
   }, true);
   expect(end).toMatchObject({ checked: true, progress: 1, burst: 1, veil: 0 });
 });
+
+describe('hallazgos de la revisión de la etapa 1', () => {
+  test('agarrar la luna en viaje y acompañarla no invierte la elección', () => {
+    const toDark = run(toggle(initialState()), 0.15);
+    expect(toDark.progress).toBeLessThan(0.5);
+    const helped = dragTo(startDrag(toDark), toDark.progress + 0.05);
+    expect(helped.checked).toBe(true);
+    expect(run(endDrag(helped), 6)).toMatchObject({ checked: true, progress: 1, burst: 1 });
+
+    const toLight = run(toggle(initialState(true)), 0.1);
+    expect(dragTo(startDrag(toLight), toLight.progress - 0.05).checked).toBe(false);
+  });
+
+  test('agarrar la luna en viaje y tirar para el otro lado sí la invierte', () => {
+    const toDark = run(toggle(initialState()), 0.15);
+    expect(dragTo(startDrag(toDark), toDark.progress - 0.05).checked).toBe(false);
+  });
+
+  test('soltar con velocidad no empuja la luna más allá de donde se soltó', () => {
+    for (const [checked, release] of [[false, 0.79], [true, 0.51]] as const) {
+      for (const frames of [3, 6, 12, 24]) {
+        const from = checked ? 1 : 0;
+        let s = startDrag(initialState(checked));
+        for (let i = 1; i <= frames; i++) s = step(dragTo(s, from + ((release - from) * i) / frames), DT);
+        run(endDrag(s), 4, (v) => { expect(Math.abs(v.progress - from)).toBeLessThanOrEqual(Math.abs(release - from) + 1e-9); });
+      }
+    }
+  });
+
+  test('si se vuelve a elegir oscuro con el sol a la vista, las chispas esperan al eclipse', () => {
+    let s = run(toggle(initialState(true)), 1.2);
+    expect(s.burst).toBeGreaterThan(0);
+    expect(s.progress).toBeLessThan(0.1);
+    s = toggle(s);
+    let before = s.burst;
+    run(s, 6, (now) => {
+      if (now.burst > before) expect(now.progress).toBeGreaterThanOrEqual(ON_THRESHOLD);
+      before = now.burst;
+    });
+  });
+});

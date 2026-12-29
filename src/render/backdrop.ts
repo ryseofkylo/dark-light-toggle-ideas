@@ -2,7 +2,7 @@ import { Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
 import { abs, color, cos, Fn, length, max, min, mix, positionGeometry, sin, smoothstep, varying, vec2, vec4 } from 'three/tsl';
 import type { SceneUniforms } from './uniforms';
 
-/** Fondo, hueco, sol y luna con formas planas. Etapa 1: solo para probar la interacción. */
+/** Fondo, hueco, sol y luna con formas planas. */
 export function createBackdrop(u: SceneUniforms): Mesh {
   const material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
   material.vertexNode = vec4(positionGeometry.xy, 0, 1);

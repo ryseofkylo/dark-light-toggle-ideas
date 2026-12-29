@@ -5,7 +5,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 
 ## Etapa actual
 
-**Etapa 1 — Interacción con formas planas.** En revisión. Etapa 0 cerrada.
+**Etapa 2 — Prueba de la idea con puntos simples.** Criterios cumplidos, en revisión. Después sigue la **pausa obligatoria**: no empezar la etapa 3 sin aprobación.
 
 ## Criterios y evidencia
 
@@ -13,7 +13,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 
 | # | Criterio | Cómo se comprueba | Estado | Evidencia |
 |---|---|---|---|---|
-| 0.1 | `npm run verify` pasa | Correrlo y ver código de salida 0 | VERIFICADO | `npm run verify` → salida 0, 26 pruebas unitarias y 32 en navegador (cuenta al cerrar la etapa 1) |
+| 0.1 | `npm run verify` pasa | Correrlo y ver código de salida 0 | VERIFICADO | `npm run verify` → salida 0, 51 pruebas unitarias y 56 en navegador (28 por motor) al llegar a la pausa |
 | 0.2 | `verify` falla con un error a propósito en cada paso: tipos, lint, unidad, build, consola | `scripts/break-verify.mjs` mete cada error, corre el paso y restaura | VERIFICADO | `node scripts/break-verify.mjs` → 8 casos de base detectados, cada uno por el motivo esperado |
 | 0.3 | La página dibuja con WebGPU y con WebGL 2 | Prueba en navegador que lee el backend activo y los píxeles dibujados | VERIFICADO | `tests/e2e/smoke.spec.ts`: color exacto (236, 228, 212) en ambos |
 | 0.3b | El canvas WebGPU llega a la pantalla | Captura del navegador | **NO VERIFICABLE ACÁ** | Sale negra en este Chromium, incluso con la API cruda y sin Three.js |
@@ -30,7 +30,21 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 | 1.5 | El estado visual y `aria-checked` coinciden siempre en reposo | Unidad con secuencias al azar con semilla; navegador con píxeles | VERIFICADO | `toggle.test.ts`: 200 rondas de 12 acciones al azar; en navegador se lee el píxel del centro del sol |
 | 1.6 | Con movimiento reducido no hay explosión: `burst` nunca toma valores intermedios | Unidad y navegador | VERIFICADO | `toggle.test.ts` y `toggle.spec.ts` |
 
-Las 7 roturas a propósito de esta etapa se detectan (`node scripts/break-verify.mjs interacción`).
+Las 20 roturas a propósito de esta etapa se detectan (`node scripts/break-verify.mjs` con `interacción`, `gestos` e `imagen`).
+
+### Etapa 2
+
+| # | Criterio | Cómo se comprueba | Estado | Evidencia |
+|---|---|---|---|---|
+| 2.1 | El polo sur celeste queda al sur, a unos 32,9° | Unidad, en 200 fechas | VERIFICADO | `astro.test.ts`: 32,89° y acimut 180° con 6 decimales, en 200 momentos |
+| 2.2 | La Estrella Polar nunca sale | Unidad: cada 10 minutos durante un año | VERIFICADO | `astro.test.ts`: máximo del año menor a −31° |
+| 2.3 | Sirio culmina al norte, a unos 73,8° | Unidad: máximo de altura en un día | VERIFICADO | `astro.test.ts`: entre 73,7° y 73,9°, acimut norte |
+| 2.4 | Al menos 5 estrellas a menos de 0,5° de una fuente independiente | Unidad: `stars.bin` → cálculo → comparación con USNO en 3 fechas | VERIFICADO | `astro.test.ts`: 91 comparaciones con USNO, todas a menos de 0,05° |
+| 2.5 | Con `burst` en 1, cada chispa asignada está sobre su estrella | Unidad para todas; navegador buscando el punto en los píxeles | VERIFICADO | `sparks.test.ts`: las 13.430 estrellas sobre el horizonte, error < 0,000002 de media pantalla. `sky.spec.ts`: estrellas de USNO encontradas en los píxeles a menos de 1,5 px, en ambos motores |
+| 2.6 | Sin saltos al recorrer `burst` ni al interrumpir | Unidad: desplazamiento por paso; navegador: interrupción a mitad | VERIFICADO | `sparks.test.ts` y `sky.spec.ts` |
+| 2.7 | De día se usa la noche de esa fecha, a las 22:00 de Mendoza | Unidad | VERIFICADO | `astro.test.ts` y `sky.spec.ts` |
+
+Las 8 roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
 
 ## Fuentes y versiones comprobadas (2026-12-29)
 
@@ -51,9 +65,18 @@ Las 7 roturas a propósito de esta etapa se detectan (`node scripts/break-verify
 - `aria-checked` cambia al confirmar; la escena llega después. En reposo siempre coinciden.
 - Movimiento reducido: la escena se oculta, salta y reaparece (0,35 s por lado). Arrastrar sigue moviendo la luna, porque ese movimiento lo hace la persona.
 
+- **Encuadre del cielo.** Mirada al sur, con el polo sur celeste exactamente detrás del eclipse: el cielo real gira alrededor de ese punto, y las chispas frenan girando en el mismo sentido. Media pantalla son 28°. Es una decisión estética mía, a confirmar en la pausa.
+- Proyección estereográfica: conserva la forma de las constelaciones.
+- Se corrige la precesión. No se corrigen refracción, nutación ni movimiento propio. Los dos últimos no llegan a 0,05° en las estrellas comparadas; la refracción alcanza unos 0,5° solo junto al horizonte.
+- "De día" significa Sol sobre el horizonte. En el crepúsculo se muestra el cielo de ese momento.
+- La trayectoria se escribe una sola vez (`src/core/trajectory.ts`) y corre con números en las pruebas y con nodos en la placa de video. No pueden diferir.
+- Si se vuelve a elegir oscuro con el sol destapado, las chispas en el aire siguen cayendo hasta que la luna tapa el sol.
+- El catálogo pesa 151 KB y llega a magnitud 7,5: más de lo que ve el ojo, para que en pantalla queden miles.
+
 ## Revisiones
 
 - **Etapa 0.** El revisor halló 10 puntos y se corrigieron todos. Los más serios: la lógica podía usar el navegador sin que lint avisara (ahora `src/core/tsconfig.json` compila sin DOM), ninguna prueba abría la página normal, y las pruebas salteadas pasaban.
+- **Etapa 1.** El revisor halló 3 fallas graves, todas reproducidas antes de corregir: agarrar la luna en viaje invertía la elección; un arrastre veloz se cancelaba; soltar con velocidad completaba el eclipse sin chispas. También 5 medias y 3 menores. Sus mutaciones no detectadas quedaron como roturas permanentes.
 - **Pruebas cambiadas en la etapa 1.** "Salto al interrumpir" tomaba la referencia después de la acción y "cambio de tamaño" no movía el dedo: ninguna detectaba su rotura. Ahora sí. La captura de color de `smoke.spec.ts` mide una esquina, porque el centro ya no es fondo liso.
 
 ## Intentos fallidos
@@ -66,6 +89,12 @@ Las 7 roturas a propósito de esta etapa se detectan (`node scripts/break-verify
 - Video de X: 403 con `curl` y con Chromium. No se intentó disfrazar el navegador.
 - SIMBAD: la URL de consulta devolvió una página 404. Se reemplazó por la API de USNO.
 
+- Cuadros acumulados en WebGPU sin presentación: las lecturas tardaban más de un minuto. En modo de prueba se espera a que la placa termine cada cuadro.
+- La lectura de píxeles en WebGL 2 salía invertida en vertical; la prueba de Canopus lo detectó.
+
 ## Pendientes
+
+- Etapa 5: en imágenes fijas la espiral casi no se nota, porque los puntos no dejan estela.
+- Etapa 5: WebGPU por software rinde bastante menos que WebGL 2 por software (1 contra 12 cuadros por segundo con 100.000 chispas). No dice nada sobre una placa real, pero hay que medirlo en la PC.
 
 - Cuadros del video de referencia. Hacen falta antes de cerrar la etapa 3.

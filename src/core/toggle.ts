@@ -15,6 +15,10 @@ export interface ToggleState {
   /** Fundido para movimiento reducido: 1 es escena oculta. */
   readonly veil: number;
   readonly dragging: boolean;
+  /** Dónde estaba la luna al agarrarla. */
+  readonly grabbed: number;
+  /** Si las chispas ya salieron con esta elección. */
+  readonly fired: boolean;
   /** Posición de la luna en el paso anterior, para medir la velocidad del arrastre. */
   readonly previous: number;
 }
@@ -33,7 +37,7 @@ const MAX_STEP = 1 / 120;
 
 export function initialState(checked = false): ToggleState {
   const at = checked ? 1 : 0;
-  return { checked, progress: at, velocity: 0, burst: at, burstRate: 0, veil: 0, dragging: false, previous: at };
+  return { checked, progress: at, velocity: 0, burst: at, burstRate: 0, veil: 0, dragging: false, grabbed: at, fired: checked, previous: at };
 }
 
 export function isSettled(s: ToggleState): boolean {
@@ -42,25 +46,31 @@ export function isSettled(s: ToggleState): boolean {
 }
 
 export function toggle(s: ToggleState): ToggleState {
-  return { ...s, checked: !s.checked, dragging: false };
+  return { ...s, checked: !s.checked, dragging: false, fired: false };
 }
 
 export function startDrag(s: ToggleState): ToggleState {
-  return { ...s, dragging: true, velocity: 0, previous: s.progress };
+  return { ...s, dragging: true, velocity: 0, grabbed: s.progress, previous: s.progress };
 }
 
 /** Mueve la luna. Al cruzar el umbral el gesto se da por terminado y la luna sigue sola. */
 export function dragTo(s: ToggleState, position: number): ToggleState {
   if (!s.dragging) return s;
   const progress = Math.min(1, Math.max(0, position));
-  const crossed = s.checked ? progress <= OFF_THRESHOLD : progress >= ON_THRESHOLD;
+  // Además de pasar el umbral, tiene que ir hacia ese lado: la luna se puede agarrar en pleno viaje.
+  const crossed = s.checked
+    ? progress <= OFF_THRESHOLD && progress < s.grabbed
+    : progress >= ON_THRESHOLD && progress > s.grabbed;
   return crossed
-    ? { ...s, progress, checked: !s.checked, dragging: false }
+    ? { ...s, progress, checked: !s.checked, dragging: false, fired: false }
     : { ...s, progress };
 }
 
 export function endDrag(s: ToggleState): ToggleState {
-  return s.dragging ? { ...s, dragging: false } : s;
+  if (!s.dragging) return s;
+  // Sin inercia hacia afuera: soltar antes del umbral nunca puede completar el eclipse.
+  const velocity = s.checked ? Math.max(0, s.velocity) : Math.min(0, s.velocity);
+  return { ...s, dragging: false, velocity };
 }
 
 export function step(s: ToggleState, seconds: number, reducedMotion = false): ToggleState {
@@ -98,8 +108,9 @@ function stepFull(s: ToggleState, dt: number): ToggleState {
     }
   }
 
-  const fired = s.checked && (s.burst > 0 || progress >= ON_THRESHOLD);
-  const wanted = fired ? 1 / BURST_SECONDS : s.checked ? 0 : -1 / RETURN_SECONDS;
+  // Las chispas salen con el eclipse. Hasta entonces, las que estén en el aire siguen cayendo.
+  const fired = s.checked && (s.fired || progress >= ON_THRESHOLD);
+  const wanted = fired ? 1 / BURST_SECONDS : -1 / RETURN_SECONDS;
   let burstRate = s.burstRate + (wanted - s.burstRate) * (1 - Math.exp(-dt / RATE_SMOOTHING));
   let burst = s.burst + burstRate * dt;
   if (burst <= 0 || burst >= 1) {
@@ -107,7 +118,7 @@ function stepFull(s: ToggleState, dt: number): ToggleState {
     burstRate = 0;
   }
   const veil = Math.max(0, s.veil - dt / FADE_SECONDS);
-  return { ...s, progress, velocity, burst, burstRate, veil, previous: progress };
+  return { ...s, progress, velocity, burst, burstRate, veil, fired, previous: progress };
 }
 
 /** Sin animar la escena: se oculta, salta al destino y vuelve a aparecer. */
@@ -117,5 +128,5 @@ function stepReduced(s: ToggleState, dt: number): ToggleState {
   const moved = { ...s, velocity: 0, burstRate: 0, previous: s.progress };
   if (arrived) return { ...moved, veil: Math.max(0, s.veil - dt / FADE_SECONDS) };
   const veil = Math.min(1, s.veil + dt / FADE_SECONDS);
-  return veil < 1 ? { ...moved, veil } : { ...moved, veil, progress: target, burst: target, previous: target };
+  return veil < 1 ? { ...moved, veil } : { ...moved, veil, progress: target, burst: target, fired: s.checked, previous: target };
 }

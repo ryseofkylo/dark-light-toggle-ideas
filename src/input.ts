@@ -42,7 +42,8 @@ export function bindInput(button: HTMLButtonElement, host: InputHost): { rebase(
       if (Math.abs(e.clientX - anchorX) < DRAG_SLOP) return;
       moved = true;
       swallowClick = true;
-      anchor(e.clientX);
+      // Se ancla en el borde de la tolerancia, no en la posición actual: un arrastre veloz trae pocos eventos.
+      anchor(anchorX + Math.sign(e.clientX - anchorX) * DRAG_SLOP);
       host.set(startDrag(host.get()));
     }
     // Si el gesto ya cruzó el umbral, `dragTo` lo ignora hasta el próximo toque.
@@ -57,6 +58,11 @@ export function bindInput(button: HTMLButtonElement, host: InputHost): { rebase(
   button.addEventListener('pointerup', finish);
   button.addEventListener('pointercancel', finish);
   button.addEventListener('lostpointercapture', finish);
+
+  button.addEventListener('keydown', (e) => {
+    // Mantener Enter apretado repite la tecla: cuenta una sola vez.
+    if (e.repeat) e.preventDefault();
+  });
 
   button.addEventListener('click', (e) => {
     // El navegador también emite un clic al soltar un arrastre. Los de teclado y lectores de pantalla tienen detail 0.

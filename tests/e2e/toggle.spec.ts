@@ -10,13 +10,14 @@ const state = (page: Page) => page.evaluate(() => (window as unknown as Api).__e
 const layout = (page: Page) => page.evaluate(() => (window as unknown as Api).__eclipse.layout());
 
 async function open(page: Page): Promise<void> {
-  await page.goto('/?test=1');
+  await page.goto('/?test=1&quality=low');
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
 }
 
 /** Espera el reposo y comprueba que `aria-checked`, el estado y los píxeles digan lo mismo. */
 async function expectSettled(page: Page, checked: boolean, realTime = false): Promise<void> {
   await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', String(checked));
+  await expect(page.locator('html')).toHaveAttribute('data-theme', checked ? 'dark' : 'light');
   if (!realTime) await page.evaluate(() => { (window as unknown as Api).__eclipse.advance(6); });
   await expect.poll(async () => (await state(page)).settled, { timeout: 20_000 }).toBe(true);
   const s = await state(page);
@@ -160,6 +161,22 @@ test.describe('táctil', () => {
 test.describe('movimiento reducido', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
+  test('la escena se oculta mientras cambia, y el fondo no salta si se interrumpe', async ({ page }) => {
+    await open(page);
+    const look = () => page.evaluate(() => ({
+      opacity: Number(getComputedStyle(document.querySelector('#scene') as Element).opacity),
+      back: Number(/\d+/.exec(getComputedStyle(document.documentElement).backgroundColor)?.[0]),
+    }));
+    expect((await look()).opacity).toBe(1);
+    await page.getByRole('switch').click();
+    await expect.poll(async () => (await look()).opacity, { intervals: [20] }).toBeLessThan(0.7);
+    const before = await look();
+    await page.getByRole('switch').click();
+    expect(Math.abs((await look()).back - before.back)).toBeLessThan(110);
+    await expectSettled(page, false, true);
+    await expect.poll(async () => (await look()).opacity).toBe(1);
+  });
+
   test('cambia sin explosión', async ({ page }) => {
     await open(page);
     await page.evaluate(() => {
@@ -177,4 +194,98 @@ test.describe('movimiento reducido', () => {
     expect(seen.length).toBeGreaterThan(5);
     expect(seen.every((b) => b === 0 || b === 1)).toBe(true);
   });
+});
+
+test('un arrastre veloz, con uno o dos eventos, también cambia', async ({ page }) => {
+  await open(page);
+  let checked = false;
+  for (const steps of [1, 2, 3]) {
+    const a = await at(page, checked ? 1 : 0);
+    const b = await at(page, checked ? 0 : 1);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps });
+    await page.mouse.up();
+    checked = !checked;
+    await expectSettled(page, checked);
+  }
+});
+
+test('la luna dibujada y el botón están donde dice el estado', async ({ page }) => {
+  for (const [width, height] of [[640, 360], [360, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?test=1&quality=low&progress=0.4&burst=0');
+    await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+    const frame = await readFrame(page);
+    const sum = (x: number, y: number) => frame.at(Math.round(x), Math.round(y)).reduce((a, b) => a + b);
+    const box = await page.getByRole('switch').boundingBox();
+    if (!box) throw new Error('Sin botón');
+    const y = box.y + box.height / 2;
+    // El hueco: hay un borde en los cuatro lados del botón.
+    const outside = sum(2, 2);
+    expect(sum(box.x - 3, y)).toBe(outside);
+    expect(sum(box.x + box.width + 3, y)).toBe(outside);
+    expect(sum(width / 2, box.y - 3)).toBe(outside);
+    expect(sum(width / 2, box.y + box.height + 3)).toBe(outside);
+    expect(sum(box.x + 4, y)).not.toBe(outside);
+    expect(sum(box.x + box.width - 4, y)).not.toBe(outside);
+    // La luna es lo más oscuro del hueco: se busca su centro en la fila del medio.
+    const groove = sum(box.x + 4, y);
+    let [first, last] = [Infinity, -Infinity];
+    for (let x = Math.ceil(box.x) + 4; x < box.x + box.width - 4; x++) {
+      if (sum(x, y) < groove - 60) { first = Math.min(first, x); last = Math.max(last, x); }
+    }
+    const l = await layout(page);
+    const expected = width / 2 + (-l.sunX + l.travel * 0.4) * (height / 2);
+    expect(Math.abs((first + last) / 2 - expected)).toBeLessThan(2);
+    expect(Math.abs(last - first - l.radius * height)).toBeLessThan(4);
+  }
+});
+
+test('Enter mantenido cuenta una sola vez', async ({ page }) => {
+  await open(page);
+  await page.getByRole('switch').focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expectSettled(page, true);
+});
+
+test('clic derecho, segundo dedo y toque con temblor', async ({ page }) => {
+  await open(page);
+  const c = await at(page, 0.5);
+  await page.mouse.click(c.x, c.y, { button: 'right' });
+  await expectSettled(page, false);
+
+  const send = (type: string, init: object) => page.getByRole('switch').dispatchEvent(type, { bubbles: true, ...init });
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.move(c.x + 40, c.y, { steps: 4 });
+  const held = (await state(page)).progress;
+  await send('pointerdown', { pointerId: 77, isPrimary: false, button: 0, clientX: c.x });
+  await send('pointermove', { pointerId: 77, isPrimary: false, clientX: c.x + 300 });
+  expect((await state(page)).progress).toBe(held);
+  await page.mouse.up();
+  await expectSettled(page, false);
+
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.move(c.x + 3, c.y + 2);
+  await page.mouse.up();
+  await expectSettled(page, true);
+});
+
+test('un gesto cancelado por el sistema suelta la luna, y un clic sin puntero sigue sirviendo', async ({ page }) => {
+  await open(page);
+  await drag(page, 0, 0.5, false);
+  expect((await state(page)).dragging).toBe(true);
+  await page.getByRole('switch').evaluate((b: HTMLElement) => {
+    // El puntero real del ratón es el 1 en Chromium.
+    b.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true }));
+  });
+  expect((await state(page)).dragging).toBe(false);
+  // Lo que hace un lector de pantalla: un clic sin gesto previo.
+  await page.getByRole('switch').evaluate((b: HTMLElement) => { b.click(); });
+  await expectSettled(page, true);
+  await page.mouse.up();
+  await expectSettled(page, true);
 });

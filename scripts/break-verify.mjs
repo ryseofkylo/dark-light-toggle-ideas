@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 
 const UNIT = 'npm run test';
 const E2E = 'npm run build && npx playwright test --project=webgl2 -x';
+const TOGGLE = 'npm run build && npx playwright test toggle --project=webgl2 -x';
 const FAILED_UNIT = /Tests\s+.*\d+ failed/;
 const FAILED_E2E = /✘/;
 const swap = (from, to) => (s) => s.replace(from, to);
@@ -21,17 +22,40 @@ const cases = [
   ['base: lint, azar sin semilla', 'src/core/random.ts', append('export const broken = Math.random();'), 'npm run verify', /no-restricted-properties/],
   ['base: lint, prueba salteada', 'tests/unit/random.test.ts', swap('test(', 'test.skip('), 'npm run verify', /no-restricted-syntax/],
   ['base: prueba unitaria', 'src/core/random.ts', swap('/ 4294967296', '/ 2147483648'), 'npm run verify', FAILED_UNIT],
-  ['base: build', 'src/style.css', append("@import './no-existe.css';"), 'npm run verify', /no-existe/],
+  ['base: build', 'src/style.css', (s) => `@import './no-existe.css';\n${s}`, 'npm run verify', /no-existe/],
   ['base: error tardío en consola', 'src/main.ts', append("setTimeout(() => { console.error('a propósito'); }, 1000);"), 'npm run verify', /error: a propósito/],
   ['base: falla solo la página normal', 'src/main.ts', append("if (!params.test) throw new Error('a propósito');"), E2E, /excepción: a propósito/],
 
   ['interacción: disparar antes del umbral', 'src/core/toggle.ts', swap('progress >= ON_THRESHOLD);', 'progress >= 0.5);'), UNIT, FAILED_UNIT],
   ['interacción: no volver al soltar', 'src/core/toggle.ts', swap('const target = s.checked ? 1 : 0;\n  let {', 'const target = s.checked ? 1 : s.progress;\n  let {'), UNIT, FAILED_UNIT],
-  ['interacción: salto al interrumpir', 'src/core/toggle.ts', swap('return { ...s, checked: !s.checked, dragging: false };', 'return { ...s, checked: !s.checked, dragging: false, burst: s.checked ? 1 : 0 };'), UNIT, FAILED_UNIT],
+  ['interacción: salto al interrumpir', 'src/core/toggle.ts', swap('dragging: false, fired: false };', 'dragging: false, fired: false, burst: s.checked ? 1 : 0 };'), UNIT, FAILED_UNIT],
   ['interacción: explosión con movimiento reducido', 'src/core/toggle.ts', swap('reducedMotion ? stepReduced(next, dt) :', ''), UNIT, FAILED_UNIT],
   ['interacción: aria-checked fijo', 'src/main.ts', swap('String(state.checked)', "'false'"), E2E, FAILED_E2E],
   ['interacción: clic extra al soltar', 'src/input.ts', swap('swallowClick && e.detail > 0', 'false'), E2E, FAILED_E2E],
   ['interacción: ignorar el cambio de tamaño', 'src/main.ts', swap('  input.rebase();\n', ''), E2E, FAILED_E2E],
+
+  ['gestos: no mirar hacia dónde va', 'src/core/toggle.ts', swap(' && progress < s.grabbed', ''), UNIT, FAILED_UNIT],
+  ['gestos: inercia que completa el eclipse', 'src/core/toggle.ts', swap('dragging: false, velocity };', 'dragging: false };'), UNIT, FAILED_UNIT],
+  ['gestos: perder el primer tramo', 'src/input.ts', swap('anchor(anchorX + Math.sign(e.clientX - anchorX) * DRAG_SLOP);', 'anchor(e.clientX);'), TOGGLE, FAILED_E2E],
+  ['gestos: ignorar pointercancel', 'src/input.ts', swap("  button.addEventListener('pointercancel', finish);\n", ''), TOGGLE, FAILED_E2E],
+  ['gestos: aceptar el botón derecho', 'src/input.ts', swap('if (!e.isPrimary || e.button !== 0) return;', ''), TOGGLE, FAILED_E2E],
+  ['gestos: aceptar otro dedo', 'src/input.ts', swap("if (e.pointerId !== pointer) return;\n    lastX", 'lastX'), TOGGLE, FAILED_E2E],
+  ['gestos: sin tolerancia al temblor', 'src/input.ts', swap('DRAG_SLOP = 6', 'DRAG_SLOP = 0'), TOGGLE, FAILED_E2E],
+  ['gestos: tragarse el clic del lector de pantalla', 'src/input.ts', swap(' && e.detail > 0', ''), TOGGLE, FAILED_E2E],
+  ['gestos: repetir con la tecla apretada', 'src/input.ts', swap('if (e.repeat) e.preventDefault();', ''), TOGGLE, FAILED_E2E],
+  ['imagen: botón corrido del hueco', 'src/main.ts', swap('`${layout.button[key]}px`', "`${layout.button[key] * (key === 'left' ? 0.8 : 1)}px`"), TOGGLE, FAILED_E2E],
+  ['imagen: luna solo en los extremos', 'src/render/uniforms.ts', swap('moonX(layout, progress)', 'moonX(layout, Math.round(progress))'), TOGGLE, FAILED_E2E],
+  ['imagen: corte seco con movimiento reducido', 'src/main.ts', swap('String(1 - state.veil * state.veil * (3 - 2 * state.veil))', "'1'"), TOGGLE, FAILED_E2E],
+  ['imagen: tema de la página fijo', 'src/main.ts', swap("state.checked ? 'dark' : 'light'", "'light'"), TOGGLE, FAILED_E2E],
+
+  ['cielo: sin precesión', 'src/core/astro.ts', swap("frame === 'j2000' ? precession(ms) :", ''), UNIT, FAILED_UNIT],
+  ['cielo: longitud con signo cambiado', 'src/core/astro.ts', swap('+ longitude * DEG', '- longitude * DEG'), UNIT, FAILED_UNIT],
+  ['cielo: hora de otra zona', 'src/core/astro.ts', swap('America/Argentina/Mendoza', 'America/Santiago'), UNIT, FAILED_UNIT],
+  ['cielo: este y oeste cambiados', 'src/core/sky.ts', swap('x: scale *', 'x: -scale *'), UNIT, FAILED_UNIT],
+  ['cielo: estrellas bajo el horizonte', 'src/core/particles.ts', swap('if (position.altitude <= 0) continue;', ''), UNIT, FAILED_UNIT],
+  ['chispas: no llegan a su estrella', 'src/core/trajectory.ts', swap('const left = o.pow(o.sub(one,', 'const left = o.pow(o.sub(o.num(1.05),'), UNIT, FAILED_UNIT],
+  ['chispas: salto a mitad de camino', 'src/core/trajectory.ts', swap('  const c = o.cos(turn);', '  const c = o.cos(burst as unknown as number > 0.5 ? turn : o.add(turn, o.num(0.1)));'), UNIT, FAILED_UNIT],
+  ['chispas: el dibujo invierte el eje vertical', 'src/render/sparks.ts', swap('vec2(u.sunX.add(state.x), state.y)', 'vec2(u.sunX.add(state.x), state.y.negate())'), E2E, FAILED_E2E],
 ];
 
 const pexec = promisify(exec);
@@ -39,9 +63,7 @@ const pexec = promisify(exec);
 async function check([name, file, edit, command, expected], dir, port) {
   const path = join(dir, file);
   const original = readFileSync(path, 'utf8');
-  const changed = edit(original);
-  if (changed === original) throw new Error(`El cambio "${name}" no modificó ${file}`);
-  writeFileSync(path, changed);
+  writeFileSync(path, edit(original));
   let failed = false;
   let output;
   try {
@@ -59,6 +81,10 @@ async function check([name, file, edit, command, expected], dir, port) {
 
 const filter = process.argv[2] ?? '';
 const queue = cases.filter(([name]) => name.includes(filter));
+for (const [name, file, edit] of queue) {
+  const original = readFileSync(file, 'utf8');
+  if (edit(original) === original) throw new Error(`El cambio "${name}" ya no modifica ${file}: hay que actualizarlo`);
+}
 const root = mkdtempSync(join(tmpdir(), 'eclipse-break-'));
 let ok = queue.length > 0;
 try {
