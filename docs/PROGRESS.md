@@ -5,7 +5,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 
 ## Etapa actual
 
-**Etapas 5 y 6 — Chispas finales y cierre.** Construidas. Falta la revisión independiente y la instalación limpia.
+**Etapas 5 y 6 — Chispas finales y cierre.** Construidas, revisadas y corregidas. Falta la instalación limpia.
 
 ## Criterios y evidencia
 
@@ -13,7 +13,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 
 | # | Criterio | Cómo se comprueba | Estado | Evidencia |
 |---|---|---|---|---|
-| 0.1 | `npm run verify` pasa | Correrlo y ver código de salida 0 | VERIFICADO | `npm run verify` → salida 0, 58 pruebas unitarias y 64 en navegador (32 por motor) al llegar a la pausa |
+| 0.1 | `npm run verify` pasa | Correrlo y ver código de salida 0 | VERIFICADO | `npm run verify` → salida 0. Al cierre: 71 pruebas unitarias y 134 en navegador, 67 por motor |
 | 0.2 | `verify` falla con un error a propósito en cada paso: tipos, lint, unidad, build, consola | `scripts/break-verify.mjs` mete cada error, corre el paso y restaura | VERIFICADO | `node scripts/break-verify.mjs` → 8 casos de base detectados, cada uno por el motivo esperado |
 | 0.3 | La página dibuja con WebGPU y con WebGL 2 | Prueba en navegador que lee el backend activo y los píxeles dibujados | VERIFICADO | `tests/e2e/smoke.spec.ts`: color exacto (236, 228, 212) en ambos |
 | 0.3b | El canvas WebGPU llega a la pantalla | Captura del navegador | **NO VERIFICABLE ACÁ** | Sale negra en este Chromium, incluso con la API cruda y sin Three.js |
@@ -30,7 +30,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 | 1.5 | El estado visual y `aria-checked` coinciden siempre en reposo | Unidad con secuencias al azar con semilla; navegador con píxeles | VERIFICADO | `toggle.test.ts`: 200 rondas de 12 acciones al azar; en navegador se lee el píxel del centro del sol |
 | 1.6 | Con movimiento reducido no hay explosión: `burst` nunca toma valores intermedios | Unidad y navegador | VERIFICADO | `toggle.test.ts` y `toggle.spec.ts` |
 
-Las 21 roturas a propósito de esta etapa se detectan (`node scripts/break-verify.mjs` con `interacción`, `gestos` e `imagen`).
+Las roturas a propósito de esta etapa se detectan (`node scripts/break-verify.mjs` con `interacción`, `gestos` e `imagen`).
 
 ### Etapa 2
 
@@ -44,7 +44,7 @@ Las 21 roturas a propósito de esta etapa se detectan (`node scripts/break-verif
 | 2.6 | Sin saltos al recorrer `burst` ni al interrumpir | Unidad: desplazamiento por paso; navegador: interrupción a mitad | VERIFICADO | `sparks.test.ts` y `sky.spec.ts` |
 | 2.7 | De día se usa la noche de esa fecha, a las 22:00 de Mendoza | Unidad | VERIFICADO | `astro.test.ts` y `sky.spec.ts` |
 
-Las 13 roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
+Las roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
 
 ### Etapa 3
 
@@ -91,11 +91,13 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 |---|---|---|---|---|
 | 5.1 | 100.000 chispas en calidad alta, 40.000 en media y 14.000 en baja | `particles.ts` | VERIFICADO | El ajuste fino según velocidad real queda para la PC |
 | 5.2 | Las chispas son trazos y giran en espiral, iguales a la ida y a la vuelta | Capturas; el trazo une dos instantes de la misma función | VERIFICADO | Película de ida y vuelta mirada cuadro a cuadro |
-| 5.3 | Dorado, rosa y violeta, en ese orden | Captura y `ambience.test.ts` | VERIFICADO | La luz sobre la cerámica también cambia de dorado a violeta |
-| 5.4 | Las chispas iluminan la cerámica, la luna y el sol | Captura con y sin `burst` | VERIFICADO | "Chispas iluminando al revés" detectado |
+| 5.3 | Dorado, rosa y violeta, en ese orden | `shading.spec.ts`, contando píxeles | VERIFICADO | "Rosa y violeta cambiados" detectado. La luz sobre la cerámica también cambia de dorado a violeta |
+| 5.4 | Las chispas iluminan la cerámica, la luna y el sol | `shading.spec.ts` y capturas | VERIFICADO | "Chispas iluminando al revés" y "no iluminan la cerámica" detectados |
 | 5.5 | 50 ciclos no aumentan la memoria de forma sostenida | Medición aparte y `robust.spec.ts` | VERIFICADO | Con 60 ciclos: 5,49 → 6,11 MB. Sin ciclos, el mismo tiempo: 5,50 → 6,00. Objetos en la placa: constantes. "Una fuga por noche" detectado |
 | 5.6 | Igual en los dos motores | Diferencia de píxeles | VERIFICADO | Media 0,006/255, máximo 13 |
-| 5.7 | Fluidez | — | **NO VERIFICABLE ACÁ** | Sin placa de video |
+| 5.7 | Al volver se distingue el disco del sol | `shading.spec.ts` con `burst` 0,05 a 0,2 | VERIFICADO | El revisor midió que se quemaba. Corregido. "El sol se quema al volver" detectado |
+| 5.8 | La explosión empieza sin compilar nada nuevo | `robust.spec.ts` | VERIFICADO | "Compilar recién al explotar" detectado |
+| 5.9 | Fluidez | — | **NO VERIFICABLE ACÁ** | Sin placa de video |
 
 ### Etapa 6
 
@@ -103,12 +105,12 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 |---|---|---|---|---|
 | 6.1 | Sonido propio, apagado por defecto, con la tecla M | `robust.spec.ts`, `soundscape.test.ts` | VERIFICADO | Cómo suena: **NO VERIFICABLE ACÁ** |
 | 6.2 | Pantallas chicas y raras | `robust.spec.ts`: cinco tamaños; captura 390×844 y 844×390 | VERIFICADO | La sensación con el dedo: **NO VERIFICABLE ACÁ** |
-| 6.3 | Si se pierde la placa de video, se rearma y conserva el estado | `robust.spec.ts`, pérdida doble | VERIFICADO | Pérdida simulada, no real |
+| 6.3 | Si se pierde la placa de video, se rearma y conserva el estado | `robust.spec.ts`, pérdida doble y quíntuple | VERIFICADO | Pérdida simulada, no real. Tras cinco seguidas queda el interruptor simple |
 | 6.4 | Con la pestaña oculta no salta ni suena | `robust.spec.ts` | VERIFICADO | |
-| 6.5 | Sin placa ni motor, el interruptor sigue funcionando | `robust.spec.ts` | VERIFICADO | |
+| 6.5 | Sin placa ni motor, el interruptor se ve y funciona | `robust.spec.ts`, `adapt.spec.ts` | VERIFICADO | Formas simples en CSS |
 | 6.6 | Mapas que tardan o fallan | `robust.spec.ts` | VERIFICADO | Espera 2 s como máximo y sigue con la luna lisa |
-| 6.7 | La calidad baja sola si la placa no llega | `governor.test.ts` | VERIFICADO | Con una placa real: **NO VERIFICABLE ACÁ** |
-| 6.8 | HDR solo si la pantalla lo soporta | `robust.spec.ts` lo fuerza y comprueba que dibuja | VERIFICADO | Cómo se ve: **NO VERIFICABLE ACÁ** |
+| 6.7 | La calidad baja sola si la placa no llega | `governor.test.ts` y `adapt.spec.ts` con reloj falso | VERIFICADO | Con una placa real: **NO VERIFICABLE ACÁ** |
+| 6.8 | HDR solo si la pantalla lo soporta | `robust.spec.ts` lo fuerza; `adapt.spec.ts` comprueba que solo no se enciende | VERIFICADO | Cómo se ve: **NO VERIFICABLE ACÁ** |
 | 6.9 | Una instalación limpia pasa `verify` | Clon nuevo, `npm ci`, `npm run verify` | PENDIENTE | |
 
 ## Medidas del video de referencia
@@ -156,6 +158,9 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 - **Etapas 3 y 4.** Tres fallas graves, todas reproducidas con los mismos números: la sombra de la luna caía hacia el sol; al acercarse, el borde que mira al sol se apagaba y el relieve quedaba iluminado al revés; y casi nada del sombreado tenía prueba. También: perlas con forma de barra, brasa que no teñía la luna, estrellas dibujadas sobre el sol, 5 segundos de espera con red lenta, relieve dañado por WebP y `smoothstep` con bordes invertidos. Todo corregido. `shading.spec.ts` tiene 7 pruebas nuevas y hay 10 roturas permanentes.
 - **Relieve.** Guardado en AVIF 4:4:4 en vez de WebP. Contra las pendientes del TIFF original, la correlación este-oeste en 4K pasó de 0,90 a 0,94 y la amplitud de 73 % a 100 %, con el mismo peso.
 
+- **Etapas 5 y 6.** Sin fallas graves; 8 medias y 7 menores, todas atendidas menos la primera de la lista de abajo. Las principales: la calidad automática se salteaba el nivel medio y de noche no se aplicaba; con menos de 4 cuadros por segundo no bajaba nunca; el sol se quemaba al volver; tras cinco pérdidas quedaba un canvas roto; sin placa no se veía el interruptor; la explosión compilaba su programa en el primer cuadro; y 8 de 12 mutaciones sobrevivían. Hay 15 roturas permanentes nuevas.
+- **Prueba inestable.** "La escena se oculta" medía cuánto tardaba Playwright y no si había salto. Con la máquina cargada falló 3 de 16 veces. Ahora mide antes y después del clic en el mismo instante, y el límite bajó de 110 a 5.
+
 ## Intentos fallidos
 
 - Leer píxeles dos veces descartando la textura entre medio: Three.js 0.188 falla. Se reutiliza una sola textura.
@@ -172,6 +177,8 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 ## Pendientes
 
 - Todo lo marcado NO VERIFICABLE ACÁ: fluidez, HDR, sonido, tacto y presentación de WebGPU en pantalla.
+- Una pantalla limitada a 30 cuadros por segundo, por ejemplo por ahorro de batería, baja la calidad aunque la placa sobre. Desde la página no se distingue de una placa lenta.
+- Sin probar: Firefox, Safari y rotar el teléfono en plena explosión.
 - Las chispas frenan en sentido horario, como gira el cielo austral. En el original giran al revés. Es intencional.
 
 ## Pruebas adaptadas en las etapas 3 y 4

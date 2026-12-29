@@ -36,7 +36,7 @@ el navegador no ofrece WebGPU y se usa WebGL 2.
 - Clic, arrastre, dedo, Espacio o Enter.
 - La tecla **M** enciende o apaga el sonido. Arranca apagado. En un celular, abrí la página con `?sound=1`.
 - `?stats=1` muestra cuadros por segundo, tiempo por cuadro, motor y calidad.
-- La calidad baja sola si la placa no llega a 50 cuadros por segundo.
+- La calidad baja sola si la página no llega a 50 cuadros por segundo. El cambio espera a que nada se mueva.
 - Si el sistema pide menos movimiento, el cambio es un fundido sin explosión.
 
 ## Modo de prueba
