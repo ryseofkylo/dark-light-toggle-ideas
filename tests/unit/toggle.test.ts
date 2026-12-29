@@ -1,0 +1,127 @@
+import { describe, expect, test } from 'vitest';
+import { createRandom } from '../../src/core/random';
+import type { ToggleState } from '../../src/core/toggle';
+import {
+  BURST_SECONDS, dragTo, endDrag, initialState, isSettled, OFF_THRESHOLD, ON_THRESHOLD, RETURN_SECONDS, startDrag, step, toggle,
+} from '../../src/core/toggle';
+
+const DT = 1 / 60;
+
+function run(s: ToggleState, seconds: number, visit?: (s: ToggleState) => void, reduced = false): ToggleState {
+  for (let t = 0; t < seconds; t += DT) {
+    s = step(s, DT, reduced);
+    visit?.(s);
+  }
+  return s;
+}
+
+function timeUntil(s: ToggleState, done: (s: ToggleState) => boolean): number {
+  let t = 0;
+  while (!done(s) && t < 20) {
+    s = step(s, DT);
+    t += DT;
+  }
+  return t;
+}
+
+test('un clic lleva la luna al sol, y otro la devuelve', () => {
+  const dark = run(toggle(initialState()), 6);
+  expect(dark).toMatchObject({ checked: true, progress: 1, burst: 1 });
+  expect(run(toggle(dark), 6)).toMatchObject({ checked: false, progress: 0, burst: 0 });
+});
+
+test('la explosión no empieza antes del umbral y dura lo previsto', () => {
+  run(toggle(initialState()), 5, (s) => {
+    if (s.burst > 0) expect(s.progress).toBeGreaterThanOrEqual(ON_THRESHOLD);
+  });
+  const fired = { ...initialState(), checked: true, progress: ON_THRESHOLD };
+  expect(Math.abs(timeUntil(fired, (s) => s.burst === 1) - BURST_SECONDS)).toBeLessThan(0.25);
+  expect(Math.abs(timeUntil(toggle(initialState(true)), (s) => s.burst === 0) - RETURN_SECONDS)).toBeLessThan(0.25);
+});
+
+describe('arrastre', () => {
+  test('soltar antes del umbral vuelve sin disparar', () => {
+    const held = dragTo(startDrag(initialState()), ON_THRESHOLD - 0.01);
+    const end = run(endDrag(held), 4, (s) => {
+      expect(s.burst).toBe(0);
+      expect(s.checked).toBe(false);
+    });
+    expect(isSettled(end)).toBe(true);
+    expect(end.progress).toBe(0);
+  });
+
+  test('un tirón fuerte soltado antes del umbral tampoco dispara', () => {
+    let s = startDrag(initialState());
+    for (const x of [0.2, 0.5, 0.79]) s = step(dragTo(s, x), DT);
+    run(endDrag(s), 4, (v) => { expect(v.burst).toBe(0); });
+  });
+
+  test('cruzar el umbral confirma en el momento y suelta el gesto', () => {
+    const s = dragTo(startDrag(initialState()), ON_THRESHOLD);
+    expect(s).toMatchObject({ checked: true, dragging: false });
+    expect(dragTo(s, 0)).toBe(s);
+  });
+
+  test('de vuelta: soltar antes del umbral conserva las estrellas', () => {
+    const held = dragTo(startDrag(initialState(true)), OFF_THRESHOLD + 0.01);
+    const end = run(endDrag(held), 4, (s) => { expect(s.burst).toBe(1); });
+    expect(end).toMatchObject({ checked: true, progress: 1 });
+    expect(dragTo(held, OFF_THRESHOLD).checked).toBe(false);
+  });
+
+  test('la posición queda siempre entre 0 y 1', () => {
+    expect(dragTo(startDrag(initialState()), -3).progress).toBe(0);
+    expect(dragTo(startDrag(initialState(true)), 3).progress).toBe(1);
+  });
+});
+
+test('acciones al azar: sin saltos, y en reposo lo visual coincide con `checked`', () => {
+  const random = createRandom(2026);
+  for (let round = 0; round < 200; round++) {
+    let s = initialState();
+    for (let i = 0; i < 12; i++) {
+      let before = s;
+      const action = random();
+      if (action < 0.4) s = toggle(s);
+      else if (action < 0.6) s = startDrag(s);
+      else if (action < 0.8) s = dragTo(s, s.progress + (random() - 0.5) * 0.3);
+      else s = endDrag(s);
+      expect(s.burst).toBe(before.burst);
+      const seconds = random() * 0.8;
+      s = run(s, seconds, (now) => {
+        expect(Math.abs(now.burst - before.burst)).toBeLessThan(0.012);
+        expect(Math.abs(now.progress - before.progress)).toBeLessThan(0.2);
+        before = now;
+      });
+    }
+    s = run(endDrag(s), 6);
+    expect(isSettled(s)).toBe(true);
+    expect(s.progress).toBe(s.checked ? 1 : 0);
+    expect(s.burst).toBe(s.checked ? 1 : 0);
+  }
+});
+
+test('el resultado casi no depende de los cuadros por segundo', () => {
+  const at = (fps: number) => {
+    let s = toggle(initialState());
+    for (let i = 0; i < fps; i++) s = step(s, 1 / fps);
+    return s;
+  };
+  expect(Math.abs(at(30).burst - at(144).burst)).toBeLessThan(0.02);
+  expect(Math.abs(at(30).progress - at(144).progress)).toBeLessThan(0.01);
+});
+
+test('una pausa larga no hace saltar la animación', () => {
+  const s = run(toggle(initialState()), 1);
+  expect(step(s, 60).burst - s.burst).toBeLessThan(0.05);
+});
+
+test('con movimiento reducido la escena cambia solo cuando está oculta', () => {
+  let before = toggle(initialState());
+  const end = run(before, 3, (s) => {
+    expect([0, 1]).toContain(s.burst);
+    if (s.burst !== before.burst || s.progress !== before.progress) expect(s.veil).toBeGreaterThan(0.9);
+    before = s;
+  }, true);
+  expect(end).toMatchObject({ checked: true, progress: 1, burst: 1, veil: 0 });
+});

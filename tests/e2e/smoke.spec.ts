@@ -6,12 +6,13 @@ test('la página dibuja con el backend esperado', async ({ page }, info) => {
   const html = page.locator('html');
   await expect(html).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
   await expect(html).toHaveAttribute('data-backend', info.project.name);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __eclipse: { frames(): number } }).__eclipse.frames())).toBeGreaterThan(2);
   const frame = await readFrame(page);
   expect(frame.at(10, 10)).toEqual([236, 228, 212]);
   // En este entorno la presentación del canvas WebGPU sale negra (ver docs/PROGRESS.md), así que
   // la llegada a la pantalla solo se comprueba en WebGL 2.
   if (info.project.name === 'webgl2') {
-    expect(await meanColor(page, await page.locator('#scene').screenshot())).toEqual([236, 228, 212]);
+    expect(await meanColor(page, await page.screenshot({ clip: { x: 0, y: 0, width: 40, height: 40 } }))).toEqual([236, 228, 212]);
   }
 });
 
@@ -19,3 +20,34 @@ test('se puede forzar WebGL 2', async ({ page }) => {
   await page.goto('/?test=1&backend=webgl');
   await expect(page.locator('html')).toHaveAttribute('data-backend', 'webgl2', { timeout: 30_000 });
 });
+
+test('la página normal, sin parámetros, arranca y responde', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  expect(await page.evaluate(() => '__eclipse' in window)).toBe(false);
+  await page.getByRole('switch', { name: 'Modo oscuro' }).click();
+  await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+});
+
+test('la URL fija progress y burst aunque se use el botón', async ({ page }) => {
+  await page.goto('/?test=1&progress=0&burst=0');
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  const before = await readFrame(page);
+  await page.getByRole('switch').click();
+  await page.evaluate(() => { (window as unknown as { __eclipse: { advance(s: number): void } }).__eclipse.advance(6); });
+  expect((await readFrame(page)).data.equals(before.data)).toBe(true);
+  await page.goto('/?test=1&progress=1&burst=1');
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  expect((await readFrame(page)).data.equals(before.data)).toBe(false);
+});
+
+for (const [name, script] of [
+  ['no contesta', 'navigator.gpu.requestAdapter = () => new Promise(() => {})'],
+  ['lanza un error', 'navigator.gpu.requestAdapter = () => { throw new Error("x"); }'],
+] as const) {
+  test(`si WebGPU ${name}, se usa WebGL 2`, async ({ page }) => {
+    await page.addInitScript(script);
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-backend', 'webgl2', { timeout: 30_000 });
+  });
+}

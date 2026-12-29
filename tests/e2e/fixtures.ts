@@ -15,6 +15,8 @@ export const test = base.extend<{ consoleGuard: undefined }>({
       });
       page.on('pageerror', (e) => problems.push(`excepción: ${e.message}`));
       await use(undefined);
+      // Un error puede llegar tarde: se deja correr la animación antes de juzgar.
+      if (!page.isClosed()) await page.waitForTimeout(1200);
       expect(problems, 'errores en consola').toEqual([]);
     },
     { auto: true },

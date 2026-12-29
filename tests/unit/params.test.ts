@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
-import { parseParams } from '../../src/core/params';
+import { parseParams as parse } from '../../src/core/params';
+
+const parseParams = (search: string) => parse(new URLSearchParams(search));
 
 test('en modo de prueba se fijan todos los valores', () => {
   expect(parseParams('?test=1&date=2026-12-29&time=22:00&progress=0.5&burst=0&quality=low&backend=webgl')).toEqual({
@@ -7,12 +9,17 @@ test('en modo de prueba se fijan todos los valores', () => {
   });
 });
 
-test('sin test=1 se ignoran', () => {
-  const p = parseParams('?date=2026-12-29&progress=0.5&quality=low&backend=webgl');
+test.each(['', '&test=0', '&test='])('sin test=1 se ignoran (%s)', (suffix) => {
+  const p = parseParams(`?date=2026-12-29&time=22:00&progress=0.5&burst=0.5&quality=low&backend=webgl${suffix}`);
   expect(p).toEqual({ test: false, date: null, time: null, progress: null, burst: null, quality: null, forceWebGL: false });
 });
 
 test('los valores inválidos se descartan y los números se acotan', () => {
   const p = parseParams('?test=1&date=2026-02-30&time=25:00&progress=9&burst=x&quality=ultra');
   expect(p).toMatchObject({ date: null, time: null, progress: 1, burst: null, quality: null });
+});
+
+test('acepta las tres calidades y acota por abajo', () => {
+  for (const quality of ['low', 'medium', 'high']) expect(parseParams(`?test=1&quality=${quality}`).quality).toBe(quality);
+  expect(parseParams('?test=1&progress=-2&burst=1e9')).toMatchObject({ progress: 0, burst: 1 });
 });

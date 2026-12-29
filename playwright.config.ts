@@ -9,16 +9,19 @@ const softwareWebGPU = [
   '--use-angle=vulkan',
 ];
 
+const port = Number(process.env.PORT ?? 4173);
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 90_000,
-  workers: 2,
+  workers: 4,
+  fullyParallel: true,
   forbidOnly: true,
   reporter: [['list']],
-  use: { baseURL: 'http://localhost:4173', viewport: { width: 960, height: 540 }, trace: 'off' },
+  use: { baseURL: `http://localhost:${port}`, viewport: { width: 640, height: 360 }, trace: 'off' },
   projects: [
     { name: 'webgl2' },
     { name: 'webgpu', use: { launchOptions: { args: softwareWebGPU } } },
   ],
-  webServer: { command: 'npm run preview', port: 4173, reuseExistingServer: false },
+  webServer: { command: `node node_modules/vite/bin/vite.js preview --port ${port} --strictPort --bypass-lock`, port, reuseExistingServer: false },
 });

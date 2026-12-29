@@ -11,6 +11,11 @@ export interface Params {
   readonly forceWebGL: boolean;
 }
 
+/** Lo único que se necesita de `URLSearchParams`; así este módulo no depende del navegador. */
+export interface Query {
+  get(key: string): string | null;
+}
+
 function unit(value: string | null): number | null {
   if (value === null || value.trim() === '') return null;
   const n = Number(value);
@@ -24,8 +29,7 @@ function isRealDate(value: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
 }
 
-export function parseParams(search: string): Params {
-  const q = new URLSearchParams(search);
+export function parseParams(q: Query): Params {
   const test = q.get('test') === '1';
   const get = (key: string): string | null => (test ? q.get(key) : null);
   const date = get('date');
