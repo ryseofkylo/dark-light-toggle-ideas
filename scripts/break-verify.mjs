@@ -89,7 +89,7 @@ const cases = [
   ['imagen: corona sin filamentos', 'src/render/corona.ts', swap('streamers.mul(0.42)', 'streamers.mul(0)'), SHADING, FAILED_E2E],
   ['imagen: sin luz entre los valles', 'src/render/corona.ts', swap('beads.mul(1.6)', 'beads.mul(0)'), SHADING, FAILED_E2E],
   ['imagen: sol congelado', 'src/render/sun.ts', swap('const t = u.time;', 'const t = u.time.mul(0);'), SHADING, FAILED_E2E],
-  ['imagen: sol sin la foto', 'src/render/maps.ts', swap('maps?.sun ?? plain(EVEN)', 'plain(EVEN)'), SHADING, FAILED_E2E],
+  ['imagen: sol granulado', 'src/render/sun.ts', swap('surface.mul(2.6)', 'surface.mul(19)'), SHADING, FAILED_E2E],
   ['imagen: sol sin brasa', 'src/render/sun.ts', swap('return surfaceLight.add', 'return live.add'), SHADING, FAILED_E2E],
   ['imagen: luz ambiente del lado contrario', 'src/render/shading.ts', swap('vec3(0.24, 0.64, 0.73)', 'vec3(-0.42, 0.62, 0.66)'), SHADING, FAILED_E2E],
   ['imagen: estrellas sobre el sol', 'src/render/sparks.ts', swap('smoothstep(0.98, 1.04, length(vec2(state.x, state.y)).div(u.sunRadius))', '1'), SHADING, FAILED_E2E],

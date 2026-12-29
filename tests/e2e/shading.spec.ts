@@ -119,9 +119,17 @@ test('al volver, el sol asoma naranja, tiñe la luna, y después se aclara', asy
   expect(dayGreen).toBeGreaterThan(230);
 });
 
-test('el sol rojo muestra la foto de NASA: la región activa brilla y la zona fría no', async ({ page }) => {
+test('el sol rojo es difuso: tiene manchas, pero sin saltos entre puntos vecinos', async ({ page }) => {
   const at = await open(page, 0, 1);
-  expect(at.sunLight(-0.24, 0.21, 4) - at.sunLight(0.19, 0.49, 4)).toBeGreaterThan(100);
+  const spots: number[] = [];
+  let roughest = 0;
+  for (let y = -0.6; y <= 0.6; y += 0.05) for (let x = -0.6; x <= 0.6; x += 0.05) {
+    const here = at.sunLight(x, y, 1);
+    spots.push(here);
+    roughest = Math.max(roughest, Math.abs(here - at.sunLight(x + 0.05, y, 1)), Math.abs(here - at.sunLight(x, y + 0.05, 1)));
+  }
+  expect(Math.max(...spots) - Math.min(...spots)).toBeGreaterThan(50);
+  expect(roughest).toBeLessThan(80);
 });
 
 test('las estrellas no se dibujan sobre el sol', async ({ page }) => {

@@ -67,7 +67,7 @@ Las roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
 | Sur arriba, como se la ve desde Mendoza | Impronta propia |
 | Fondo un poco más crema y menos rosado | Intencional: el pedido dice crema |
 | Escena 7 % más grande en pantalla | Intencional: se aprecia mejor la luna |
-| Sol con la superficie de una foto de NASA (antes, un ruido que en rojo se veía cuadriculado) y borde oscurecido como el real | Mejora intencional |
+| Sol con manchas difusas (antes, un grano que en rojo se veía cuadriculado) y borde oscurecido como el real | Mejora intencional |
 | Al cruzar por delante del sol, la luz de la luna se retira a una franja angosta del borde | Corrección: en el original el borde se funde con el sol y la luna parece recortada |
 | Pared del hueco: era una banda gris pareja | Corregida: cae a pique y se curva |
 | El resplandor se sumaba sobre la luna y la hacía transparente | Corregida |

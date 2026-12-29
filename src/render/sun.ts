@@ -1,31 +1,36 @@
-import type { Texture } from 'three/webgpu';
-import { dot, float, length, max, mix, pow, smoothstep, sqrt, texture, vec2, vec3 } from 'three/tsl';
+import { dot, float, length, max, mix, mx_noise_float, pow, smoothstep, sqrt, vec2, vec3 } from 'three/tsl';
 import type { Vec2, Vec3 } from './shading';
-import { noise3 } from './shading';
 import type { SceneUniforms } from './uniforms';
 
-/** Fotosfera: borde más oscuro y más cálido, como el Sol real, y la superficie de una foto de NASA que se deforma despacio. */
-export function shadeSun(u: SceneUniforms, map: Texture, p: Vec2): Vec3 {
+/** Fotosfera: borde más oscuro y más cálido, como el Sol real, y manchas difusas que fluyen despacio. */
+export function shadeSun(u: SceneUniforms, p: Vec2): Vec3 {
   const q = p.sub(vec2(u.sunX, 0)).div(u.sunRadius);
   const mu = sqrt(max(float(1).sub(dot(q, q)), 0)).toVar();
   const t = u.time;
-  // Corrientes grandes y lentas que mueven la foto como un líquido. Son suaves: su grilla no se ve.
-  const surface = vec3(q, mu).mul(4.3);
-  const flow = vec2(
-    noise3(surface.add(vec3(0, t.mul(0.05), t.mul(0.16)))),
-    noise3(surface.add(vec3(17, t.mul(-0.05), t.mul(0.16)))),
-  ).sub(0.5);
-  // Se queda apenas adentro del disco: afuera la foto muestra el cielo.
-  const at = q.mul(0.97).add(flow.mul(mu).mul(0.07));
-  const cells = texture(map, at.mul(0.5).add(0.5)).r.sub(0.5).add(flow.x.mul(0.25)).toVar();
+  // Girada, para que ningún eje del ruido quede de frente a la pantalla.
+  const surface = vec3(
+    q.x.mul(0.8).add(mu.mul(0.6)),
+    q.y.mul(0.8).add(q.x.mul(0.36)).sub(mu.mul(0.48)),
+    mu.mul(0.64).sub(q.x.mul(0.48)).add(q.y.mul(0.6)),
+  );
+  // Corrientes grandes que arrastran y estiran las manchas, como humo.
+  const flow = vec3(
+    mx_noise_float(surface.mul(1.7).add(vec3(0, 0, t.mul(0.05)))),
+    mx_noise_float(surface.mul(1.7).add(vec3(31, 0, t.mul(0.05)))),
+    mx_noise_float(surface.mul(1.7).add(vec3(0, 47, t.mul(0.05)))),
+  ).toVar();
+  const soft = mx_noise_float(surface.mul(2.6).add(flow.mul(0.75)).add(vec3(0, t.mul(0.04), t.mul(0.07))));
+  // Apenas más finas: dan textura sin romper lo difuso.
+  const wisps = u.simple ? soft : mx_noise_float(surface.mul(5).add(flow.mul(1.6)).sub(vec3(0, t.mul(0.06), t.mul(0.12))));
+  const cells = soft.mul(0.5).add(wisps.mul(0.16)).add(flow.x.mul(0.15)).toVar();
 
   const hot = mix(vec3(1, 0.66, 0.1), vec3(1, 0.97, 0.78), pow(mu, 0.5)).mul(mix(1, 1.14, mu));
   const live = hot.mul(cells.mul(vec3(0.03, 0.09, 0.42)).mul(mix(0.6, 1, mu)).add(1));
-  // Como en la foto: las zonas frías son rojo oscuro y las activas tiran al amarillo.
-  const ember = mix(vec3(0.34, 0.045, 0.008), vec3(0.62, 0.13, 0.024), mu)
-    .mul(max(cells.mul(vec3(2, 3.4, 3)).add(1), 0.12));
+  // Lo frío queda rojo oscuro y lo caliente tira al dorado.
+  const ember = mix(vec3(0.36, 0.035, 0.008), vec3(0.74, 0.17, 0.026), pow(mu, 1.3))
+    .mul(max(cells.mul(vec3(0.85, 1.7, 1.6)).add(1), 0.2));
   // Al calentarse pasa por el naranja antes de llegar al amarillo.
-  const warm = mix(vec3(0.85, 0.3, 0.05), vec3(1, 0.62, 0.2), mu).mul(cells.mul(vec3(0.7, 1.3, 1.6)).add(1));
+  const warm = mix(vec3(0.85, 0.3, 0.05), vec3(1, 0.62, 0.2), mu).mul(cells.mul(vec3(0.6, 1, 1.2)).add(1));
   const cooling = mix(live, warm, smoothstep(0, 0.6, u.ember));
   const surfaceLight = mix(cooling, ember, smoothstep(0.5, 1, u.ember));
   // Se enciende cuando las chispas salen o vuelven a entrar.
