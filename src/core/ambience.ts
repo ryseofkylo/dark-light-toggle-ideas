@@ -10,6 +10,8 @@ export interface Ambience {
   readonly ember: number;
   /** Brillo de la corona. Máximo durante la explosión, tenue en reposo. */
   readonly corona: number;
+  /** Luz que las chispas echan sobre la cerámica y la luna, RGB lineal. */
+  readonly sparks: Rgb;
   readonly ambient: Rgb;
 }
 
@@ -41,6 +43,15 @@ const smooth = (from: number, to: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** El color promedio de las chispas en vuelo: dorado, rosa y violeta, cada vez más tenue. */
+function sparkLight(burst: number): Rgb {
+  const strength = smooth(0, 0.1, burst) * (1 - smooth(0.12, 0.72, burst));
+  const pink = smooth(0.12, 0.36, burst);
+  const violet = smooth(0.36, 0.62, burst);
+  const at = (a: number, b: number, c: number): number => strength * ((a * (1 - pink) + b * pink) * (1 - violet) + c * violet);
+  return [at(1, 0.85, 0.2), at(0.55, 0.13, 0.14), at(0.17, 0.28, 1)];
+}
+
 function ambientAt(amount: number): Rgb {
   let i = 1;
   while (i < STOPS.length - 1 && amount > (STOPS[i]?.[0] ?? 1)) i++;
@@ -59,13 +70,14 @@ function ambientAt(amount: number): Rgb {
  */
 export function ambienceAt(layout: Layout, progress: number, burst: number): Ambience {
   const covered = coverage(Math.abs(layout.sunX - moonX(layout, progress)), layout.sunRadius, layout.moonRadius);
-  const ember = smooth(0.25, 0.95, burst);
-  const night = smooth(0.05, 0.85, burst);
+  const ember = smooth(0.1, 0.7, burst);
+  const night = smooth(0.03, 0.42, burst);
   return {
     coverage: covered,
     sunlight: (1 - covered) * (1 - 0.93 * ember),
     ember,
     corona: smooth(0.92, 1, covered) * (1 - 0.5 * smooth(0.45, 1, burst)),
+    sparks: sparkLight(burst),
     ambient: ambientAt(Math.max(covered, night)),
   };
 }

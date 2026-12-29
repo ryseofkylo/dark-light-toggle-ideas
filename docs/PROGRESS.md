@@ -5,7 +5,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 
 ## Etapa actual
 
-**Etapas 3 y 4 — Modo claro y eclipse finales.** En revisión independiente conjunta: comparten el mismo sombreado. La idea de la etapa 2 fue aprobada por la persona, que además subió el video de referencia.
+**Etapas 5 y 6 — Chispas finales y cierre.** Construidas. Falta la revisión independiente y la instalación limpia.
 
 ## Criterios y evidencia
 
@@ -53,7 +53,7 @@ Las 13 roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
 | 3.1 | Proporciones del original: luna 0,874 y sol 0,826 del radio del hueco, relación de aspecto del hueco 2,11 | Medidas sobre el cuadro 1 y unidad de `layout.ts` | VERIFICADO | Superposición con el cuadro 1 |
 | 3.2 | Color y relieve de la Luna salen de NASA, orientados como se ven desde Mendoza (sur arriba) | `moon.spec.ts`: Tycho, cuatro mares y tierras altas por su latitud y longitud | VERIFICADO | 2 pruebas × 2 motores. Error a propósito "mapa invertido" detectado |
 | 3.3 | La luna rueda sin patinar sobre la bandeja | Unidad del ángulo y `moon.spec.ts` con `progress` 0,2 | VERIFICADO | "Rueda al revés" detectado |
-| 3.4 | Una luz coherente: el sol ilumina la luna, el hueco y el fondo; la luna proyecta sombra | Captura en 0, 0,25 y 0,4 | VERIFICADO | El costado derecho de la luna se enciende, la sombra cae a la izquierda y abajo |
+| 3.4 | Una luz coherente: el sol ilumina la luna, el hueco y el fondo; la luna proyecta sombra | `shading.spec.ts`, en píxeles | VERIFICADO | Estuvo mal marcado como verificado: el revisor midió que la sombra caía hacia el sol. Corregido. Ahora a la izquierda hay 11/255 menos que a la derecha, y tres roturas de luz se detectan |
 | 3.5 | Superficie solar viva y sobria | Diferencia entre `seconds=0` y `3` | VERIFICADO | Cambia solo dentro del disco, hasta 21/255. La sensación en movimiento queda en NO VERIFICABLE ACÁ |
 | 3.6 | Cerámica mate, sin bandas de color | Captura ecualizada | VERIFICADO | Solo se ve ruido parejo |
 | 3.7 | Comparación con los cuadros 1 y 75 del video | Tabla de abajo | VERIFICADO | Ver "Diferencias con el original" |
@@ -68,7 +68,7 @@ Las 13 roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
 | Fondo un poco más crema y menos rosado | Intencional: el pedido dice crema |
 | Escena 7 % más grande en pantalla | Intencional: se aprecia mejor la luna |
 | Sol con granulación y borde oscurecido como el real | Mejora intencional |
-| Al cruzar por delante del sol, la luna pierde la luz frontal | Corrección: en el original el borde se funde con el sol y la luna parece recortada |
+| Al cruzar por delante del sol, la luz de la luna se retira a una franja angosta del borde | Corrección: en el original el borde se funde con el sol y la luna parece recortada |
 | Pared del hueco: era una banda gris pareja | Corregida: cae a pique y se curva |
 | El resplandor se sumaba sobre la luna y la hacía transparente | Corregida |
 
@@ -79,9 +79,37 @@ Las 13 roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
 | 4.1 | Capturas en 0, 0,25, 0,5, 0,75, 0,9 y 1 se sostienen por separado | Abrirlas una por una | VERIFICADO | Vistas a 1440×900 |
 | 4.2 | Sin cortes ni bandas de color | Captura nocturna ecualizada, y unidad: el ambiente no salta más de 0,02 por milésima de `progress` | VERIFICADO | `ambience.test.ts` |
 | 4.3 | El ambiente depende del sol tapado, no de la posición a secas | Unidad contra conteo de puntos | VERIFICADO | "Área tapada" y "anochecer lineal" detectados |
-| 4.4 | Corona fina con filamentos | Captura | VERIFICADO | Anillo, filamentos hasta 1,5 radios y plumas cortas en los polos |
-| 4.5 | La luz pasa por valles lunares reales | El borde usa la altura de NASA en ese ángulo de giro | VERIFICADO | Perlas en las puntas de la medialuna con 0,9 |
+| 4.4 | Corona fina con filamentos | Captura y `shading.spec.ts` | VERIFICADO | Anillo, filamentos hasta 1,5 radios y plumas cortas en los polos. "Sin corona" y "sin filamentos" detectados |
+| 4.5 | La luz pasa por valles lunares reales | El borde usa la altura de NASA en ese ángulo de giro | VERIFICADO | Perlas redondas en las puntas de la medialuna con 0,95. Con terreno liso desaparecen: `shading.spec.ts` |
 | 4.6 | Igual en los dos motores | Diferencia de píxeles | VERIFICADO | Media 0,004/255 |
+
+### Etapa 5
+
+Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes, como pedía el ciclo de trabajo.
+
+| # | Criterio | Cómo se comprueba | Estado | Evidencia |
+|---|---|---|---|---|
+| 5.1 | 100.000 chispas en calidad alta, 40.000 en media y 14.000 en baja | `particles.ts` | VERIFICADO | El ajuste fino según velocidad real queda para la PC |
+| 5.2 | Las chispas son trazos y giran en espiral, iguales a la ida y a la vuelta | Capturas; el trazo une dos instantes de la misma función | VERIFICADO | Película de ida y vuelta mirada cuadro a cuadro |
+| 5.3 | Dorado, rosa y violeta, en ese orden | Captura y `ambience.test.ts` | VERIFICADO | La luz sobre la cerámica también cambia de dorado a violeta |
+| 5.4 | Las chispas iluminan la cerámica, la luna y el sol | Captura con y sin `burst` | VERIFICADO | "Chispas iluminando al revés" detectado |
+| 5.5 | 50 ciclos no aumentan la memoria de forma sostenida | Medición aparte y `robust.spec.ts` | VERIFICADO | Con 60 ciclos: 5,49 → 6,11 MB. Sin ciclos, el mismo tiempo: 5,50 → 6,00. Objetos en la placa: constantes. "Una fuga por noche" detectado |
+| 5.6 | Igual en los dos motores | Diferencia de píxeles | VERIFICADO | Media 0,006/255, máximo 13 |
+| 5.7 | Fluidez | — | **NO VERIFICABLE ACÁ** | Sin placa de video |
+
+### Etapa 6
+
+| # | Criterio | Cómo se comprueba | Estado | Evidencia |
+|---|---|---|---|---|
+| 6.1 | Sonido propio, apagado por defecto, con la tecla M | `robust.spec.ts`, `soundscape.test.ts` | VERIFICADO | Cómo suena: **NO VERIFICABLE ACÁ** |
+| 6.2 | Pantallas chicas y raras | `robust.spec.ts`: cinco tamaños; captura 390×844 y 844×390 | VERIFICADO | La sensación con el dedo: **NO VERIFICABLE ACÁ** |
+| 6.3 | Si se pierde la placa de video, se rearma y conserva el estado | `robust.spec.ts`, pérdida doble | VERIFICADO | Pérdida simulada, no real |
+| 6.4 | Con la pestaña oculta no salta ni suena | `robust.spec.ts` | VERIFICADO | |
+| 6.5 | Sin placa ni motor, el interruptor sigue funcionando | `robust.spec.ts` | VERIFICADO | |
+| 6.6 | Mapas que tardan o fallan | `robust.spec.ts` | VERIFICADO | Espera 2 s como máximo y sigue con la luna lisa |
+| 6.7 | La calidad baja sola si la placa no llega | `governor.test.ts` | VERIFICADO | Con una placa real: **NO VERIFICABLE ACÁ** |
+| 6.8 | HDR solo si la pantalla lo soporta | `robust.spec.ts` lo fuerza y comprueba que dibuja | VERIFICADO | Cómo se ve: **NO VERIFICABLE ACÁ** |
+| 6.9 | Una instalación limpia pasa `verify` | Clon nuevo, `npm ci`, `npm run verify` | PENDIENTE | |
 
 ## Medidas del video de referencia
 
@@ -125,6 +153,9 @@ Las 13 roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
 - **Etapa 2.** Sin fallas graves. El revisor comparó por su cuenta 4.000 posiciones contra `astronomy-engine`: error máximo 0,0083°. Se corrigió: chispas mal escaladas al rotar la pantalla, catálogo dañado aceptado (ahora lleva cabecera y suma de control), catálogo lento que bloqueaba la escena, chispas congeladas al activar movimiento reducido en pleno arrastre, `smoothstep` con bordes invertidos y fechas fuera de rango. Las mutaciones que sobrevivían tienen prueba; quedaron 6 como roturas permanentes.
 - **Pruebas cambiadas en la etapa 1.** "Salto al interrumpir" tomaba la referencia después de la acción y "cambio de tamaño" no movía el dedo: ninguna detectaba su rotura. Ahora sí. La captura de color de `smoke.spec.ts` mide una esquina, porque el centro ya no es fondo liso.
 
+- **Etapas 3 y 4.** Tres fallas graves, todas reproducidas con los mismos números: la sombra de la luna caía hacia el sol; al acercarse, el borde que mira al sol se apagaba y el relieve quedaba iluminado al revés; y casi nada del sombreado tenía prueba. También: perlas con forma de barra, brasa que no teñía la luna, estrellas dibujadas sobre el sol, 5 segundos de espera con red lenta, relieve dañado por WebP y `smoothstep` con bordes invertidos. Todo corregido. `shading.spec.ts` tiene 7 pruebas nuevas y hay 10 roturas permanentes.
+- **Relieve.** Guardado en AVIF 4:4:4 en vez de WebP. Contra las pendientes del TIFF original, la correlación este-oeste en 4K pasó de 0,90 a 0,94 y la amplitud de 73 % a 100 %, con el mismo peso.
+
 ## Intentos fallidos
 
 - Leer píxeles dos veces descartando la textura entre medio: Three.js 0.188 falla. Se reutiliza una sola textura.
@@ -140,12 +171,8 @@ Las 13 roturas a propósito de esta etapa se detectan (`cielo` y `chispas`).
 
 ## Pendientes
 
-- Confirmar en la pausa: encuadre del cielo con el polo detrás del eclipse, y umbrales 0,8 y 0,5.
-
-- Etapa 5: en imágenes fijas la espiral casi no se nota, porque los puntos no dejan estela.
-- Etapa 5: WebGPU por software rinde bastante menos que WebGL 2 por software (1 contra 12 cuadros por segundo con 100.000 chispas). No dice nada sobre una placa real, pero hay que medirlo en la PC.
-
-- Cuadros del video de referencia. Hacen falta antes de cerrar la etapa 3.
+- Todo lo marcado NO VERIFICABLE ACÁ: fluidez, HDR, sonido, tacto y presentación de WebGPU en pantalla.
+- Las chispas frenan en sentido horario, como gira el cielo austral. En el original giran al revés. Es intencional.
 
 ## Pruebas adaptadas en las etapas 3 y 4
 
@@ -158,3 +185,9 @@ Los gráficos dejaron de ser planos, así que estas pruebas partían de supuesto
 - Chispas sobre la luna: excluye el 10 % exterior, donde se derrama la corona. El límite pasó de 40 a 90; una chispa suma más de 300.
 - "Cambio de tamaño" fallaba 1 de cada 16 veces: medía el botón antes de que la página se enterara del tamaño nuevo. El registro de eventos mostró que el arrastre nunca tocaba el botón. Ahora espera.
 - "La escena se oculta" encontró un error real: el fundido esperaba a la placa de video. Corregido en `main.ts`.
+
+## Pruebas adaptadas en las etapas 5 y 6
+
+- Chispas sobre la luna: ahora mira el 60 % central. Las chispas iluminan el borde a propósito. El límite de 90 sigue igual.
+- "La luna dibujada y el botón": medía la sombra de la pared izquierda, que desapareció al corregir la dirección de la luz. Ahora ubica el borde dibujado y exige que esté a 3 píxeles del botón o menos. "Botón corrido del hueco" se sigue detectando.
+- Mapas lentos: el máximo de espera bajó de 5 a 2 segundos.

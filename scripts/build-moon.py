@@ -1,10 +1,11 @@
 """Reduce los mapas de la Luna de NASA (CGI Moon Kit) a imágenes para la web.
 
 Uso: python scripts/build-moon.py [carpeta con los TIFF]   (sin carpeta, los descarga a .cache/)
-Requiere numpy y Pillow.
+Requiere numpy y Pillow 11.3 o posterior.
+El relieve va en AVIF 4:4:4: WebP guarda el color a media resolución y borraba parte de las pendientes.
 
 moon-color-*.webp   color, sRGB, proyección equirectangular con la longitud 0 en el centro
-moon-relief-*.webp  R: pendiente hacia el este, G: pendiente hacia el norte, B: altura
+moon-relief-*.avif  R: pendiente hacia el este, G: pendiente hacia el norte, B: altura
     pendiente s = 0,25 · v / (1 − |v|), con v = 2·canal − 1
     altura en km = −9,2 + 20 · canal
 """
@@ -44,7 +45,7 @@ for label, width in SIZES.items():
     encode = lambda s: 0.5 + 0.5 * s / (np.abs(s) + 0.25)
     relief = np.stack([encode(east), encode(north), (h + 9.2) / 20], -1)
     Image.fromarray(np.round(np.clip(relief, 0, 1) * 255).astype(np.uint8)).save(
-        out / f'moon-relief-{label}.webp', quality=80, method=6, use_sharp_yuv=True)
+        out / f'moon-relief-{label}.avif', quality=62, subsampling='4:4:4', speed=4)
 
 for f in sorted(out.glob('moon-*')):
     print(f.name, f.stat().st_size)

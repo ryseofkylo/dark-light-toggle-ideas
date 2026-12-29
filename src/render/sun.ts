@@ -21,7 +21,9 @@ export function shadeSun(u: SceneUniforms, p: Vec2): Vec3 {
   // Al calentarse pasa por el naranja antes de llegar al amarillo.
   const warm = mix(vec3(0.85, 0.3, 0.05), vec3(1, 0.62, 0.2), mu).mul(cells.mul(0.6).add(1));
   const cooling = mix(live, warm, smoothstep(0, 0.6, u.ember));
-  return mix(cooling, ember, smoothstep(0.5, 1, u.ember));
+  const surfaceLight = mix(cooling, ember, smoothstep(0.5, 1, u.ember));
+  // Se enciende cuando las chispas salen o vuelven a entrar.
+  return surfaceLight.add(vec3(0.5, 0.46, 0.4).mul(u.sparks.x).mul(u.ember.oneMinus()));
 }
 
 /** Resplandor en el aire alrededor del sol. Al taparse pasa del crema al durazno, como un atardecer. */

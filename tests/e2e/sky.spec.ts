@@ -115,8 +115,8 @@ test('ninguna chispa ni estrella se dibuja sobre la luna', async ({ page }) => {
     const l = await open(page, `quality=low&date=2026-12-29&time=22:00&progress=1&burst=${burst}`);
     const frame = await readFrame(page);
     const half = frame.height / 2;
-    // Sin el borde, donde se derrama la luz de la corona.
-    const r = l.moonRadius * half * 0.9;
+    // Sin el borde, que reciben la corona y la luz de las chispas.
+    const r = l.moonRadius * half * 0.6;
     let brightest = 0;
     for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
       if (Math.hypot(x, y) < r) brightest = Math.max(brightest, frame.at(Math.round(frame.width / 2 + l.sunX * half + x), Math.round(half + y)).reduce((a, b) => a + b));

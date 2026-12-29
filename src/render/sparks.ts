@@ -1,11 +1,12 @@
 import type { Node } from 'three/webgpu';
 import {
-  InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry,
+  AdditiveBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry,
 } from 'three/webgpu';
-import { attribute, color, cos, float, Fn, length, max, min, mix, positionGeometry, pow, sin, smoothstep, step, varying, vec2, vec4 } from 'three/tsl';
+import { attribute, color, cos, exp, float, Fn, fract, length, max, min, mix, positionGeometry, pow, select, sin, smoothstep, step, varying, vec2, vec4 } from 'three/tsl';
 import type { Particles } from '../core/particles';
 import type { Algebra } from '../core/trajectory';
 import { sparkAt } from '../core/trajectory';
+import { falling } from './shading';
 import type { SceneUniforms } from './uniforms';
 
 type Float = Node<'float'>;
@@ -24,7 +25,10 @@ const NODES: Algebra<Float> = {
   cos: (a) => cos(a),
 };
 
-/** Un cuadrado por chispa, dibujado como punto redondo. */
+/** Mitad del tiempo de exposición de cada trazo, en unidades de `burst`. */
+const EXPOSURE = 0.009;
+
+/** Un rectángulo por chispa: un trazo mientras vuela y un punto cuando ya es estrella. */
 export function createSparks(u: SceneUniforms, particles: Particles) {
   const geometry = new InstancedBufferGeometry();
   const quad = new PlaneGeometry(2, 2);
@@ -35,45 +39,77 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
   geometry.setAttribute('sparkTint', new InstancedBufferAttribute(particles.tint, 3));
   geometry.instanceCount = particles.count;
 
-  const material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, transparent: true });
+  const material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: AdditiveBlending });
   const seed = attribute<'vec4'>('sparkSeed', 'vec4');
   const target = attribute<'vec4'>('sparkTarget', 'vec4');
   const tint = attribute<'vec3'>('sparkTint', 'vec3');
   const isStar = step(-5, target.w);
 
-  const state = sparkAt(NODES, {
+  const at = (burst: Float) => sparkAt(NODES, {
     seed: [seed.x, seed.y, seed.z, seed.w],
     targetX: target.x, targetY: target.y, distance: target.z, isStar,
-  }, u.burst, u.sunRadius);
+  }, burst, u.sunRadius);
+  // Exposición larga: el trazo une dos instantes de la misma trayectoria. Es igual a la ida y a la vuelta.
+  const state = at(u.burst);
+  const before = at(max(u.burst.sub(EXPOSURE), 0));
+  const after = at(min(u.burst.add(EXPOSURE), 1));
 
-  // Una estrella más brillante se ve más grande; por debajo de cierto tamaño, más tenue.
+  // Una estrella brillante casi no crece: se satura en el centro y se difumina, como en una foto.
   const flux = pow(10, target.w.mul(-0.2));
-  const starSize = max(flux.mul(5), 0.9);
-  const starLight = min(flux.mul(5).add(0.12), 1);
-  const sparkSize = seed.y.mul(1).add(0.9);
-  const size = mix(sparkSize, starSize, state.star.div(max(state.star.add(state.glow), 1e-4))).mul(u.pixelRatio);
-  const center = vec2(u.sunX.add(state.x), state.y);
-  const alpha = min(state.glow.add(state.star.mul(starLight).mul(u.skyFade)), 1);
+  const starSize = pow(flux, 0.7).mul(0.95).add(0.68);
+  const twinkle = sin(u.time.mul(seed.x.mul(2.4).add(1.1)).add(seed.z.mul(40))).mul(0.1).add(1);
+  const starLight = min(flux.mul(5).add(0.07), 5).mul(twinkle).mul(state.star).mul(u.skyFade)
+    // Las estrellas están detrás del sol. Las chispas no: salen de él.
+    .mul(smoothstep(0.98, 1.04, length(vec2(state.x, state.y)).div(u.sunRadius)));
 
-  // El cuadrado deja un píxel de margen para suavizar el borde. Las chispas invisibles no ocupan píxeles.
-  const half = size.add(1).mul(u.pixel).mul(step(0.002, alpha));
-  const world = center.add(positionGeometry.xy.mul(half));
+  // Pocas chispas brillantes y miles tenues: el polvo da volumen sin tapar los trazos.
+  const rare = pow(fract(seed.y.mul(53.7)), 12);
+  const sparkSize = rare.mul(0.7).add(0.5);
+  const heat = state.age.add(seed.z.mul(0.16)).sub(0.05);
+  const hue = mix(
+    mix(mix(color('#ffd98a'), color('#ff9440'), smoothstep(0.05, 0.2, heat)), color('#f2508a'), smoothstep(0.2, 0.4, heat)),
+    color('#7f68ff'), smoothstep(0.42, 0.68, heat),
+  );
+  const sparkLight = rare.mul(1.5).add(0.05).mul(mix(1.5, 0.9, smoothstep(0, 0.35, heat))).mul(state.glow)
+    // De día alcanza con menos: sumadas sobre la cerámica clara la quemarían.
+    .mul(mix(1, 0.3, smoothstep(0.02, 0.6, u.ambient.y)));
+
+  const share = starLight.div(max(starLight.add(sparkLight), 1e-4));
+  const size = mix(sparkSize, starSize, share).mul(u.pixelRatio).toVar();
+  const light = mix(hue, tint, share).mul(starLight.add(sparkLight));
+
+  // El trazo va de la cola a la cabeza, con margen a los lados para el halo.
+  const [head, tail] = [vec2(after.x, after.y), vec2(before.x, before.y)];
+  const span = head.sub(tail);
+  const stretch = length(span);
+  const along = select(stretch.greaterThan(u.pixel.mul(0.05)), span.div(max(stretch, 1e-6)), vec2(1, 0));
+  const across = vec2(along.y.negate(), along.x);
+  const visible = step(0.004, starLight.add(sparkLight));
+  const margin = size.mul(3).add(1);
+  const halfLength = stretch.div(u.pixel).mul(0.5);
+  const local = positionGeometry.xy.mul(vec2(halfLength.add(margin), margin)).mul(visible);
+  const middle = vec2(u.sunX, 0).add(head.add(tail).mul(0.5));
+  const world = middle.add(along.mul(local.x).add(across.mul(local.y)).mul(u.pixel));
   material.vertexNode = vec4(world.x.div(u.aspect), world.y, 0, 1);
 
-  const heat = mix(
-    mix(color('#ffc24a'), color('#f0709a'), smoothstep(0.1, 0.38, state.age.add(seed.z.mul(0.12)))),
-    color('#8f6cf0'), smoothstep(0.34, 0.72, state.age.add(seed.z.mul(0.12))),
-  );
-  const vColor = varying(vec4(mix(heat, tint, state.star), alpha));
-  const vLocal = varying(positionGeometry.xy.mul(size.add(1)));
+  const vLight = varying(light);
+  const vLocal = varying(local);
+  const vHalf = varying(halfLength);
   const vSize = varying(size);
+  const vStar = varying(share);
   const vWorld = varying(world);
 
   material.colorNode = Fn(() => {
-    const dot = smoothstep(vSize.sub(0.5), vSize.add(0.5), length(vLocal)).oneMinus();
+    const beyond = max(vLocal.x.abs().sub(vHalf), 0);
+    const distance = length(vec2(beyond, vLocal.y));
+    // Núcleo nítido y un halo corto. El trazo se afina hacia las dos puntas, como en una foto de larga exposición.
+    const core = falling(max(vSize.sub(0.5), 0), vSize.add(0.5), distance);
+    const point = exp(distance.div(vSize).pow(2).mul(-1.1));
+    const halo = exp(distance.div(vSize).mul(-1.5)).mul(mix(0.16, 0.1, vStar)).mul(falling(vSize.mul(1.5), vSize.mul(3).add(1), distance));
+    const taper = float(1).sub(vLocal.x.abs().div(vHalf.add(vSize))).clamp(0, 1).sqrt();
     // La luna pasa por delante.
     const uncovered = smoothstep(u.moonRadius.sub(u.pixel), u.moonRadius.add(u.pixel), length(vWorld.sub(vec2(u.moonX, 0))));
-    return vec4(vColor.rgb, vColor.a.mul(dot).mul(uncovered));
+    return vec4(vLight.mul(mix(core, point, vStar).mul(mix(1, taper, smoothstep(0, 4, vHalf))).add(halo)).mul(uncovered), 1);
   })();
 
   const mesh = new Mesh(geometry, material);

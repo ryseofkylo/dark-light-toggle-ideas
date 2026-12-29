@@ -52,3 +52,13 @@ test('a la vuelta sigue siendo de noche mientras haya estrellas, y el sol asoma 
     before = now;
   }
 });
+
+test('las chispas iluminan solo mientras vuelan: primero doradas y al final violetas', () => {
+  const at = (b: number) => ambienceAt(layout, 1, b).sparks;
+  expect(at(0)).toEqual([0, 0, 0]);
+  expect(at(1)).toEqual([0, 0, 0]);
+  const [r, , b] = at(0.1);
+  expect(r).toBeGreaterThan(b * 4);
+  const late = at(0.6);
+  expect(late[2]).toBeGreaterThan(late[0] * 2);
+});

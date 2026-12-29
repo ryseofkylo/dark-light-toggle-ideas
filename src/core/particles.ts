@@ -3,6 +3,7 @@ import type { Quality } from './params';
 import { createRandom } from './random';
 import type { Catalog } from './sky';
 import { projectSky } from './sky';
+import { initialTurn } from './trajectory';
 
 export interface Particles {
   /** Las primeras `starCount` chispas terminan en una estrella; el resto se apaga. */
@@ -64,11 +65,16 @@ export function createParticles(catalog: Catalog | null, instant: number, qualit
   const starCount = starIndex.length;
   for (let i = 0; i < total; i++) {
     for (let k = 0; k < 4; k++) seed[i * 4 + k] = random();
-    if (i < starCount) continue;
-    // Muchas chispas cerca del sol y pocas lejos.
-    const angle = random() * 2 * Math.PI;
-    const distance = 1.25 - 1.5 * Math.log(1 - random());
-    target.set([Math.cos(angle) * distance, Math.sin(angle) * distance, distance, NOT_A_STAR], i * 4);
+    if (i >= starCount) {
+      // Muchas chispas cerca del sol y pocas lejos.
+      const angle = random() * 2 * Math.PI;
+      const distance = 1.6 - 2.3 * Math.log(1 - random());
+      target.set([Math.cos(angle) * distance, Math.sin(angle) * distance, distance, NOT_A_STAR], i * 4);
+    }
+    // Las que nacen juntas salen casi juntas: la explosión avanza en lenguas y no como un anillo parejo.
+    const birth = Math.atan2(target[i * 4 + 1] ?? 0, target[i * 4] ?? 0) + initialTurn(seed[i * 4 + 3] ?? 0);
+    const tongue = 0.5 + 0.27 * Math.sin(3 * birth + 0.6) + 0.23 * Math.sin(7 * birth + 2.1);
+    seed[i * 4] = 0.55 * (seed[i * 4] ?? 0) + 0.45 * tongue;
   }
   return { count: total, starCount, starIndex: Uint32Array.from(starIndex), seed, target, tint };
 }

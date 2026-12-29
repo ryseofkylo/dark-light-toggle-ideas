@@ -11,6 +11,11 @@ export interface Params {
   readonly seconds: number | null;
   readonly quality: Quality | null;
   readonly forceWebGL: boolean;
+  /** `null` deja que decida la pantalla. */
+  readonly hdr: boolean | null;
+  /** Estos dos también valen fuera del modo de prueba. */
+  readonly stats: boolean;
+  readonly sound: boolean;
 }
 
 /** Lo único que se necesita de `URLSearchParams`; así este módulo no depende del navegador. */
@@ -48,5 +53,8 @@ export function parseParams(q: Query): Params {
     seconds: seconds !== null && /^\d{1,5}(\.\d+)?$/.test(seconds) ? Number(seconds) : null,
     quality: quality === 'low' || quality === 'medium' || quality === 'high' ? quality : null,
     forceWebGL: get('backend') === 'webgl',
+    hdr: get('hdr') === null ? null : get('hdr') === '1',
+    stats: q.get('stats') === '1',
+    sound: q.get('sound') === '1',
   };
 }

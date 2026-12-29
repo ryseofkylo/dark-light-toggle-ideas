@@ -11,6 +11,8 @@ const UNIT = 'npm run test';
 const E2E = 'npm run build && npx playwright test --project=webgl2 -x';
 const SKY = 'npm run build && npx playwright test sky --project=webgl2 -x';
 const TOGGLE = 'npm run build && npx playwright test toggle --project=webgl2 -x';
+const ROBUST = 'npm run build && npx playwright test robust --project=webgl2 -x';
+const SHADING = 'npm run build && npx playwright test shading --project=webgl2 -x';
 const FAILED_UNIT = /Tests\s+.*\d+ failed/;
 const FAILED_E2E = /✘/;
 const swap = (from, to) => (s) => s.replace(from, to);
@@ -56,6 +58,25 @@ const cases = [
   ['luna: rueda al revés', 'src/core/layout.ts', swap('return (layout.travel', 'return -(layout.travel'), UNIT, FAILED_UNIT],
   ['luna: radio del sol en la luna', 'src/render/uniforms.ts', swap('= layout.moonRadius', '= layout.sunRadius'), TOGGLE, FAILED_E2E],
   ['luna: mapa invertido', 'src/render/moon.ts', swap('latitude.add(0.5)', 'latitude.negate().add(0.5)'), 'npm run build && npx playwright test moon --project=webgl2 -x', FAILED_E2E],
+  ['luz: chispas iluminando al revés', 'src/core/ambience.ts', swap('sparks: sparkLight(burst)', 'sparks: sparkLight(1 - burst)'), UNIT, FAILED_UNIT],
+  ['chispas: una fuga por noche', 'src/render/stage.ts', swap('      sparks.dispose();\n', ''), ROBUST, FAILED_E2E],
+  ['cierre: no rearmar tras perder la placa', 'src/main.ts', swap('startStage().catch(reportStart); }, 250', '/* nada */ }, 250'), ROBUST, FAILED_E2E],
+  ['cierre: sonido encendido de entrada', 'src/sound.ts', swap('let enabled = false;', 'let enabled = true; setTimeout(() => { apply(); });'), ROBUST, FAILED_E2E],
+  ['cierre: sonido con la pestaña oculta', 'src/sound.ts', swap('enabled && !document.hidden', 'enabled'), ROBUST, FAILED_E2E],
+  ['cierre: el sonido no calla', 'src/core/soundscape.ts', swap('const flying = limit(', 'const flying = limit(0.1 + '), UNIT, FAILED_UNIT],
+  ['cierre: esperar los mapas para siempre', 'src/main.ts', swap('maps || performance.now() - started > 2000', 'maps'), ROBUST, FAILED_E2E],
+  ['cierre: el medidor aparece sin pedirlo', 'src/main.ts', swap('params.stats', 'true'), ROBUST, FAILED_E2E],
+  ['imagen: relieve invertido', 'src/render/moon.ts', swap('o.sub(east.mul(slope.x)).sub(north', 'o.add(east.mul(slope.x)).add(north'), SHADING, FAILED_E2E],
+  ['imagen: la luna no recibe sol', 'src/render/moon.ts', swap('.mul(17)', '.mul(0)'), SHADING, FAILED_E2E],
+  ['imagen: el sol no tiñe la luna al volver', 'src/render/moon.ts', swap('vec3(1, 0.36, 0.1)', 'vec3(1, 0.9, 0.74)'), SHADING, FAILED_E2E],
+  ['imagen: sin corona', 'src/render/backdrop.ts', swap('c.addAssign(corona(u, maps.relief, p));', ''), SHADING, FAILED_E2E],
+  ['imagen: corona sin filamentos', 'src/render/corona.ts', swap('streamers.mul(0.42)', 'streamers.mul(0)'), SHADING, FAILED_E2E],
+  ['imagen: sin luz entre los valles', 'src/render/corona.ts', swap('beads.mul(1.6)', 'beads.mul(0)'), SHADING, FAILED_E2E],
+  ['imagen: sol congelado', 'src/render/sun.ts', swap('const t = u.time;', 'const t = u.time.mul(0);'), SHADING, FAILED_E2E],
+  ['imagen: sol sin brasa', 'src/render/sun.ts', swap('return surfaceLight.add', 'return live.add'), SHADING, FAILED_E2E],
+  ['imagen: luz ambiente del lado contrario', 'src/render/shading.ts', swap('vec3(0.24, 0.64, 0.73)', 'vec3(-0.42, 0.62, 0.66)'), SHADING, FAILED_E2E],
+  ['imagen: estrellas sobre el sol', 'src/render/sparks.ts', swap('smoothstep(0.98, 1.04, length(vec2(state.x, state.y)).div(u.sunRadius))', '1'), SHADING, FAILED_E2E],
+  ['cierre: contar pausas como placa lenta', 'src/core/governor.ts', swap('seconds > 0.25 || ', ''), UNIT, FAILED_UNIT],
   ['gestos: arrastre con movimiento reducido', 'src/core/toggle.ts', swap('s.dragging ? s.progress : target;', 'target;'), UNIT, FAILED_UNIT],
   ['cielo: sin precesión', 'src/core/astro.ts', swap("frame === 'j2000' ? precession(ms) :", ''), UNIT, FAILED_UNIT],
   ['cielo: longitud con signo cambiado', 'src/core/astro.ts', swap('+ longitude * DEG', '- longitude * DEG'), UNIT, FAILED_UNIT],
@@ -69,7 +90,7 @@ const cases = [
   ['chispas: dibujadas sobre la luna', 'src/render/sparks.ts', swap('.mul(uncovered)', ''), SKY, FAILED_E2E],
   ['chispas: no llegan a su estrella', 'src/core/trajectory.ts', swap('const left = o.pow(o.sub(one,', 'const left = o.pow(o.sub(o.num(1.05),'), UNIT, FAILED_UNIT],
   ['chispas: salto a mitad de camino', 'src/core/trajectory.ts', swap('  const c = o.cos(turn);', '  const c = o.cos(burst as unknown as number > 0.5 ? turn : o.add(turn, o.num(0.1)));'), UNIT, FAILED_UNIT],
-  ['chispas: el dibujo invierte el eje vertical', 'src/render/sparks.ts', swap('vec2(u.sunX.add(state.x), state.y)', 'vec2(u.sunX.add(state.x), state.y.negate())'), E2E, FAILED_E2E],
+  ['chispas: el dibujo invierte el eje vertical', 'src/render/sparks.ts', swap('const middle = vec2(u.sunX, 0).add(head.add(tail).mul(0.5));', 'const middle = vec2(u.sunX, 0).add(head.add(tail).mul(vec2(0.5, -0.5)));'), E2E, FAILED_E2E],
 ];
 
 const pexec = promisify(exec);

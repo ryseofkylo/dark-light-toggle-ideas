@@ -1,13 +1,13 @@
 import type { Node } from 'three/webgpu';
-import { clamp, dot, exp, float, floor, fract, length, max, min, mix, select, vec2, vec3 } from 'three/tsl';
+import { clamp, dot, exp, float, floor, fract, length, max, min, mix, select, smoothstep, vec2, vec3 } from 'three/tsl';
 import type { SceneUniforms } from './uniforms';
 
 export type Float = Node<'float'>;
 export type Vec2 = Node<'vec2'>;
 export type Vec3 = Node<'vec3'>;
 
-/** Luz suave del ambiente: viene de arriba a la izquierda, como en el original. */
-export const KEY_LIGHT = vec3(-0.42, 0.62, 0.66);
+/** Luz suave del ambiente: viene de arriba y algo del lado del sol, para que las sombras no lo contradigan. */
+export const KEY_LIGHT = vec3(0.24, 0.64, 0.73);
 
 /** Alturas de la escena, en radios del hueco. La superficie está en 0. */
 const DEPTH = 0.2;
@@ -49,10 +49,16 @@ export function sphereShadow(point: Vec3, light: Vec3, lightRadius: Float, cente
   return select(along.greaterThan(0), lit.mul(lit).mul(float(3).sub(lit.mul(2))), float(1));
 }
 
-/** Compresión de las luces altas: por debajo de 0,8 no cambia nada. */
-export function shoulder(c: Vec3): Vec3 {
+/** Compresión de las luces altas hasta `peak`: por debajo de 0,8 no cambia nada. */
+export function shoulder(c: Vec3, peak: Float): Vec3 {
   const over = max(c.sub(0.8), 0);
-  return min(c, 0.8).add(float(1).sub(exp(over.div(-0.2))).mul(0.2));
+  const room = peak.sub(0.8);
+  return min(c, 0.8).add(float(1).sub(exp(over.div(room).negate())).mul(room));
+}
+
+/** Baja de 1 a 0 entre `from` y `to`. `smoothstep` con los bordes al revés no está definido en WebGL. */
+export function falling(from: Float | number, to: Float | number, v: Float): Float {
+  return smoothstep(from, to, v).oneMinus();
 }
 
 export function hash3(p: Vec3): Float {

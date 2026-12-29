@@ -49,11 +49,13 @@ export function shadeMoon(u: SceneUniforms, maps: MoonMaps, p: Vec2): Vec3 {
   const distance = length(toSun);
   const l = toSun.div(distance);
   // El sol es un disco grande y cercano: su luz pasa un poco el horizonte de la luna.
-  const facing = clamp(dot(bumped, l).add(0.2).div(1.2), 0, 1).mul(smoothstep(-0.28, 0.1, dot(n, l)));
+  const facing = clamp(dot(bumped, l).add(0.42).div(1.42), 0, 1).mul(smoothstep(-0.42, 0.35, dot(n, l)));
+  // Al pasar por delante, el sol queda atrás: la luz se retira hacia el borde que todavía lo mira.
+  const behind = smoothstep(0, 0.2, u.coverage);
+  const sliver = pow(clamp(dot(bumped, vec3(1, 0, 0)), 0, 1), 4).mul(0.09);
   const falloff = u.sunRadius.mul(u.sunRadius).div(distance.mul(distance));
-  const direct = vec3(1, 0.9, 0.74).mul(facing).mul(falloff).mul(u.sunlight).mul(17)
-    // Al pasar por delante del sol, la luz queda atrás y esta cara se apaga.
-    .mul(smoothstep(0.34, 0, u.coverage));
+  const tint = mix(vec3(1, 0.9, 0.74), vec3(1, 0.36, 0.1), smoothstep(0, 0.7, u.ember));
+  const direct = tint.mul(mix(facing, sliver, behind)).mul(falloff).mul(u.sunlight).mul(17);
 
   const key = max(dot(bumped, normalize(KEY_LIGHT)), 0);
   const open = mix(0.42, 1, smoothstep(0, 0.75, n.z.add(n.y.mul(0.15))));
@@ -62,5 +64,7 @@ export function shadeMoon(u: SceneUniforms, maps: MoonMaps, p: Vec2): Vec3 {
   // El color de NASA está realzado: se baja la saturación hasta lo que ve el ojo.
   const gray = dot(albedo, vec3(0.3, 0.55, 0.15));
   const tone = pow(mix(vec3(gray), albedo, 0.45), vec3(1.35)).mul(1.5);
-  return tone.mul(direct.add(sky));
+  // Las chispas la rodean: la iluminan de costado, por el borde.
+  const rim = pow(float(1).sub(n.z), 2.5).mul(max(dot(bumped.xy, n.xy), 0));
+  return tone.mul(direct.add(sky).add(u.sparks.mul(rim).mul(0.7)));
 }

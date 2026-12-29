@@ -52,6 +52,9 @@ export const NUMBERS: Algebra<number> = {
   cos: Math.cos,
 };
 
+/** Ángulo entre la salida y el destino, en radianes. */
+export const initialTurn = (seed: number): number => 1.5 + 1.3 * seed;
+
 export function sparkAt<T>(o: Algebra<T>, spark: Spark<T>, burst: T, sunRadius: T): SparkState<T> {
   const zero = o.num(0);
   const one = o.num(1);
@@ -81,7 +84,7 @@ export function sparkAt<T>(o: Algebra<T>, spark: Spark<T>, burst: T, sunRadius: 
   const s = o.sin(turn);
 
   const appear = ramp(zero, o.num(0.07), age);
-  const death = o.add(o.num(0.3), o.mul(o.mul(s3, s3), o.num(0.65)));
+  const death = o.add(o.num(0.2), o.mul(o.mul(o.mul(s3, s3), s3), o.num(0.68)));
   const dustGlow = o.sub(one, ramp(o.mul(death, o.num(0.35)), death, age));
   const starGlow = o.sub(one, ramp(o.num(0.35), o.num(0.95), age));
   const glow = o.add(o.mul(spark.isStar, starGlow), o.mul(o.sub(one, spark.isStar), dustGlow));

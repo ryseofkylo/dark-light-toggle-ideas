@@ -5,7 +5,7 @@ import { moonX, rollAngle } from '../core/layout';
 import { ambienceAt } from '../core/ambience';
 
 /** `simple` quita las capas de detalle más finas. Se decide al compilar, así no cuestan nada. */
-export function createUniforms(simple: boolean) {
+export function createUniforms(simple: boolean, hdr: boolean) {
   const u = {
     progress: uniform(0),
     burst: uniform(0),
@@ -18,10 +18,14 @@ export function createUniforms(simple: boolean) {
     roll: uniform(0),
     /** Luz ambiente, RGB lineal. */
     ambient: uniform(new Vector3()),
+    /** Luz de las chispas en vuelo, RGB lineal. */
+    sparks: uniform(new Vector3()),
     /** Luz del sol que llega a la escena, de 0 a 1. */
     sunlight: uniform(1),
     /** 0 sol a pleno, 1 brasa: así reaparece mientras las chispas todavía no volvieron. */
     ember: uniform(0),
+    /** Brillo máximo respecto del blanco de la página. En pantallas comunes es 1. */
+    headroom: uniform(hdr ? 2.5 : 1),
     corona: uniform(0),
     /** Parte del sol tapada, de 0 a 1. */
     coverage: uniform(0),
@@ -49,6 +53,7 @@ export function createUniforms(simple: boolean) {
       u.roll.value = rollAngle(layout, progress);
       const ambience = ambienceAt(layout, progress, burst);
       u.ambient.value.set(...ambience.ambient);
+      u.sparks.value.set(...ambience.sparks);
       u.sunlight.value = ambience.sunlight;
       u.corona.value = ambience.corona;
       u.coverage.value = ambience.coverage;

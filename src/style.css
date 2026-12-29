@@ -10,3 +10,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 #switch:active { cursor: grabbing; }
 #switch:focus { outline: none; }
 #switch:focus-visible { outline: 3px solid #6f87ad; outline-offset: 10px; }
+#stats {
+  position: fixed; top: 8px; left: 8px; padding: 6px 9px; border-radius: 6px; white-space: pre; pointer-events: none;
+  font: 12px/1.5 ui-monospace, Consolas, monospace; color: #fff; background: #0009;
+}

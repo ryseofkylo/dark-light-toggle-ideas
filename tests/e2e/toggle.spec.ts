@@ -222,9 +222,23 @@ test('la luna dibujada y el botón están donde dice el estado', async ({ page }
     const box = await page.getByRole('switch').boundingBox();
     if (!box) throw new Error('Sin botón');
     const y = box.y + box.height / 2;
-    // El hueco cae en sombra justo en el borde del botón: a la izquierda y arriba.
-    expect(sum(box.x - 3, y) - sum(box.x + 3, y)).toBeGreaterThan(30);
-    expect(sum(width / 2 - 20, box.y - 3) - sum(width / 2 - 20, box.y + 3)).toBeGreaterThan(30);
+    // El borde dibujado del hueco es donde más cambia el brillo. Tiene que coincidir con el borde del botón.
+    const edgeNear = (at: (offset: number, along: number) => number) => {
+      const mean = (offset: number) => {
+        let total = 0;
+        for (let k = -8; k <= 8; k++) total += at(offset, k);
+        return total / 17;
+      };
+      let [best, where] = [0, Infinity];
+      for (let o = -16; o <= 16; o++) {
+        const change = Math.abs(mean(o + 1) - mean(o - 1));
+        if (change > best) [best, where] = [change, o];
+      }
+      expect(best).toBeGreaterThan(4);
+      return where;
+    };
+    expect(Math.abs(edgeNear((o, k) => sum(box.x + o, y + k / 2)))).toBeLessThanOrEqual(3);
+    expect(Math.abs(edgeNear((o, k) => sum(width / 2 - 20 + k, box.y + o)))).toBeLessThanOrEqual(3);
     // Del sol queda una medialuna: empieza donde termina la luna y termina en su propio borde.
     let [first, last] = [Infinity, -Infinity];
     for (let x = 0; x < width; x++) if (sum(x, y) > 550) { first = Math.min(first, x); last = Math.max(last, x); }

@@ -6,7 +6,7 @@ import {
 import { corona, coronaSpill, limbLight } from './corona';
 import type { MoonMaps } from './moon';
 import { shadeMoon } from './moon';
-import type { Vec2, Vec3 } from './shading';
+import type { Float, Vec2, Vec3 } from './shading';
 import { grooveDistance, hash3, heights, KEY_LIGHT, noise3, shoulder, sphereShadow } from './shading';
 import { shadeSun, sunGlow } from './sun';
 import type { SceneUniforms } from './uniforms';
@@ -26,7 +26,7 @@ function shadeCeramic(u: SceneUniforms, p: Vec2): Vec3 {
   const point = vec3(p, height).toVar();
   const inside = smoothstep(0, 1, t);
 
-  // Ambiente: domina la luz de arriba a la izquierda, con sombra del borde y de la luna.
+  // Ambiente: domina la luz de arriba, con sombra del borde y de la luna.
   const key = normalize(KEY_LIGHT);
   const rim = grooveDistance(u, p.add(KEY_LIGHT.xy.div(KEY_LIGHT.z).mul(height.negate()))).distance;
   const rimShadow = float(1).sub(smoothstep(g.mul(-0.16), g.mul(0.1), rim).mul(inside).mul(0.2));
@@ -48,17 +48,21 @@ function shadeCeramic(u: SceneUniforms, p: Vec2): Vec3 {
   const tint = mix(vec3(1, 0.78, 0.54), vec3(1, 0.3, 0.07), smoothstep(0, 0.7, u.ember));
   const direct = tint.mul(lit).mul(falloff).mul(shadow).mul(u.sunlight).mul(0.62);
 
+  // Chispas: una luz ancha alrededor del sol que ocupa más lugar a medida que se abren.
+  const spread = u.burst.mul(3).add(0.5).mul(g);
+  const sparks = u.sparks.mul(lit.mul(0.7).add(0.3)).mul(exp(max(length(p.sub(vec2(u.sunX, 0))).sub(u.sunRadius), 0).div(spread).negate())).mul(0.085);
+
   // Grano muy fino del material: se nota de cerca, no de lejos.
-  if (u.simple) return sky.add(direct);
+  if (u.simple) return sky.add(direct).add(sparks);
   const grain = noise3(vec3(p.mul(230), 0)).sub(0.5).mul(0.012).add(1);
-  return sky.add(direct).mul(grain);
+  return sky.add(direct).add(sparks).mul(grain);
 }
 
 /** Salida común: comprime las luces altas y agrega ruido para que los degradados no formen bandas al pasar a 8 bits. */
-function finish(c: Vec3): Vec3 {
+function finish(c: Vec3, peak: Float = float(1)): Vec3 {
   const pixel = screenCoordinate.xy.floor();
   const dither = hash3(vec3(pixel, 1)).add(hash3(vec3(pixel, 7))).sub(1);
-  const out = shoulder(c).toVar();
+  const out = shoulder(c, peak).toVar();
   return max(out.add(dither.mul(pow(max(out, 0.0004), vec3(0.55))).mul(2.2 / 255)), 0);
 }
 
@@ -80,10 +84,10 @@ function layer(u: SceneUniforms, order: number, center: Uniform | null, radius: 
 }
 
 /** Cerámica, sol y luna, en ese orden. */
-export function createBackdrop(u: SceneUniforms, maps: MoonMaps): Group {
+export function createBackdrop(u: SceneUniforms, maps: MoonMaps) {
   const disc = (p: Vec2, center: Uniform, radius: Uniform) =>
     smoothstep(u.pixel.negate(), u.pixel, length(p.sub(vec2(center, 0))).sub(radius)).oneMinus();
-  return new Group().add(
+  const meshes = [
     layer(u, 0, null, null, (p) => {
       const c = shadeCeramic(u, p).add(sunGlow(u, p)).toVar();
       // Se saltean mientras no aportan nada: son lo más caro del fondo.
@@ -91,7 +95,18 @@ export function createBackdrop(u: SceneUniforms, maps: MoonMaps): Group {
       If(u.coverage.greaterThan(0), () => { c.addAssign(limbLight(u, maps.relief, p)); });
       return vec4(finish(c), 1);
     }),
-    layer(u, 1, u.sunX, u.sunRadius, (p) => vec4(finish(shadeSun(u, p)), disc(p, u.sunX, u.sunRadius))),
+    layer(u, 1, u.sunX, u.sunRadius, (p) => vec4(finish(shadeSun(u, p).mul(u.headroom.sub(1).mul(0.5).add(1)), u.headroom), disc(p, u.sunX, u.sunRadius))),
     layer(u, 2, u.moonX, u.moonRadius, (p) => vec4(finish(shadeMoon(u, maps, p).add(limbLight(u, maps.relief, p)).add(coronaSpill(u, p))), disc(p, u.moonX, u.moonRadius))),
-  );
+  ];
+  const group = new Group().add(...meshes);
+  return {
+    group,
+    dispose: () => {
+      group.removeFromParent();
+      for (const mesh of meshes) {
+        mesh.geometry.dispose();
+        (mesh.material as MeshBasicNodeMaterial).dispose();
+      }
+    },
+  };
 }

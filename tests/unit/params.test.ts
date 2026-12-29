@@ -4,14 +4,14 @@ import { parseParams as parse } from '../../src/core/params';
 const parseParams = (search: string) => parse(new URLSearchParams(search));
 
 test('en modo de prueba se fijan todos los valores', () => {
-  expect(parseParams('?test=1&date=2026-12-29&time=22:00&progress=0.5&burst=0&seconds=2.5&quality=low&backend=webgl')).toEqual({
-    test: true, date: '2026-12-29', time: '22:00', progress: 0.5, burst: 0, seconds: 2.5, quality: 'low', forceWebGL: true,
+  expect(parseParams('?test=1&date=2026-12-29&time=22:00&progress=0.5&burst=0&seconds=2.5&quality=low&backend=webgl&hdr=1&stats=1&sound=1')).toEqual({
+    test: true, date: '2026-12-29', time: '22:00', progress: 0.5, burst: 0, seconds: 2.5, quality: 'low', forceWebGL: true, hdr: true, stats: true, sound: true,
   });
 });
 
 test.each(['', '&test=0', '&test='])('sin test=1 se ignoran (%s)', (suffix) => {
-  const p = parseParams(`?date=2026-12-29&time=22:00&progress=0.5&burst=0.5&seconds=3&quality=low&backend=webgl${suffix}`);
-  expect(p).toEqual({ test: false, date: null, time: null, progress: null, burst: null, seconds: null, quality: null, forceWebGL: false });
+  const p = parseParams(`?date=2026-12-29&time=22:00&progress=0.5&burst=0.5&seconds=3&quality=low&backend=webgl&hdr=1${suffix}`);
+  expect(p).toEqual({ test: false, date: null, time: null, progress: null, burst: null, seconds: null, quality: null, forceWebGL: false, hdr: null, stats: false, sound: false });
 });
 
 test('los valores inválidos se descartan y los números se acotan', () => {
