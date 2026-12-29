@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { createRandom } from '../../src/core/random';
 import type { ToggleState } from '../../src/core/toggle';
 import {
-  BURST_SECONDS, dragTo, endDrag, initialState, isSettled, OFF_THRESHOLD, ON_THRESHOLD, RETURN_SECONDS, startDrag, step, toggle,
+  BURST_SECONDS, cancelDrag, dragTo, endDrag, FOLLOW_RATE, initialState, isSettled, OFF_THRESHOLD, ON_THRESHOLD, RETURN_SECONDS, startDrag, step, toggle,
 } from '../../src/core/toggle';
 
 const DT = 1 / 60;
@@ -66,7 +66,61 @@ describe('arrastre', () => {
     const held = dragTo(startDrag(initialState(true)), OFF_THRESHOLD + 0.01);
     const end = run(endDrag(held), 4, (s) => { expect(s.burst).toBe(1); });
     expect(end).toMatchObject({ checked: true, progress: 1 });
-    expect(dragTo(held, OFF_THRESHOLD).checked).toBe(false);
+    const past = dragTo(held, OFF_THRESHOLD);
+    expect(past).toMatchObject({ checked: true, dragging: true });
+    expect(endDrag(past)).toMatchObject({ checked: false, dragging: false });
+  });
+
+  test('de vuelta: arrepentirse antes de soltar devuelve cada estrella a su lugar', () => {
+    let s = startDrag(initialState(true));
+    const move = (from: number, to: number) => {
+      for (let i = 1; i <= 60; i++) s = step(dragTo(s, from + ((to - from) * i) / 60), DT);
+    };
+    move(1, 0.2);
+    s = run(s, 1);
+    // Las estrellas ya se desprendieron, pero nada está decidido.
+    expect(s).toMatchObject({ checked: true, dragging: true });
+    expect(s.progress).toBeCloseTo(0.2, 9);
+    expect(s.burst).toBeGreaterThan(0.35);
+    expect(s.burst).toBeLessThan(0.55);
+    const away = s.burst;
+    move(0.2, 0.9);
+    s = run(s, 0.6);
+    expect(s.burst).toBeGreaterThan(away + 0.4);
+    expect(run(endDrag(s), 5, (v) => { expect(v.checked).toBe(true); })).toMatchObject({ progress: 1, burst: 1 });
+  });
+
+  test('si el sistema corta el gesto, la elección no cambia aunque la luna esté lejos', () => {
+    let s = startDrag(initialState(true));
+    for (const x of [0.6, 0.3, 0.1]) s = step(dragTo(s, x), DT);
+    expect(run(cancelDrag(s), 5)).toMatchObject({ checked: true, progress: 1, burst: 1 });
+  });
+
+  test('agarrar la luna camino al eclipse no suelta chispas antes de tiempo', () => {
+    let s = startDrag(run(toggle(initialState()), 0.15));
+    s = dragTo(s, 0.6);
+    run(s, 1, (v) => { expect(v.burst).toBe(0); });
+
+    // Tampoco levanta las que todavía estaban cayendo.
+    s = startDrag(run(toggle(run(toggle(initialState(true)), 0.8)), 0.1));
+    s = dragTo(s, 0.6);
+    let before = s.burst;
+    expect(before).toBeGreaterThan(0.5);
+    run(s, 2, (v) => {
+      expect(v.burst).toBeLessThanOrEqual(before);
+      before = v.burst;
+    });
+  });
+
+  test('agarrar la luna en plena explosión no la apura', () => {
+    let s = run(toggle(initialState()), 1);
+    expect(s.burst).toBeGreaterThan(0);
+    s = startDrag(s);
+    let before = s.burst;
+    run(s, 1, (v) => {
+      expect(v.burst - before).toBeLessThan(DT / BURST_SECONDS + 1e-6);
+      before = v.burst;
+    });
   });
 
   test('la posición queda siempre entre 0 y 1', () => {
@@ -89,7 +143,7 @@ test('acciones al azar: sin saltos, y en reposo lo visual coincide con `checked`
       expect(s.burst).toBe(before.burst);
       const seconds = random() * 0.8;
       s = run(s, seconds, (now) => {
-        expect(Math.abs(now.burst - before.burst)).toBeLessThan(0.012);
+        expect(Math.abs(now.burst - before.burst)).toBeLessThan(FOLLOW_RATE * DT + 1e-6);
         expect(Math.abs(now.progress - before.progress)).toBeLessThan(0.2);
         before = now;
       });
@@ -161,7 +215,7 @@ describe('hallazgos de la revisión de la etapa 1', () => {
 
   test('agarrar la luna en viaje y tirar para el otro lado sí la invierte', () => {
     const toDark = run(toggle(initialState()), 0.15);
-    expect(dragTo(startDrag(toDark), toDark.progress - 0.05).checked).toBe(false);
+    expect(endDrag(dragTo(startDrag(toDark), toDark.progress - 0.05)).checked).toBe(false);
   });
 
   test('soltar con velocidad no empuja la luna más allá de donde se soltó', () => {

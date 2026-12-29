@@ -38,7 +38,12 @@ const cases = [
   ['interacción: clic extra al soltar', 'src/input.ts', swap('swallowClick && e.detail > 0', 'false'), E2E, FAILED_E2E],
   ['interacción: ignorar el cambio de tamaño', 'src/main.ts', swap('  input.rebase();\n', ''), E2E, FAILED_E2E],
 
-  ['gestos: no mirar hacia dónde va', 'src/core/toggle.ts', swap(' && progress < s.grabbed', ''), UNIT, FAILED_UNIT],
+  ['gestos: no mirar hacia dónde va', 'src/core/toggle.ts', swap(' && s.progress < s.grabbed', ''), UNIT, FAILED_UNIT],
+  ['gestos: decidir la vuelta al cruzar', 'src/core/toggle.ts', swap('const crossed = !s.checked &&', 'if (s.checked && progress <= OFF_THRESHOLD) return { ...s, progress, checked: false, dragging: false, fired: false };\n  const crossed = !s.checked &&'), UNIT, FAILED_UNIT],
+  ['gestos: las estrellas no siguen a la mano', 'src/core/toggle.ts', swap('if (s.dragging && fired) {', 'if (s.dragging && !fired) {'), UNIT, FAILED_UNIT],
+  ['gestos: chispas antes del eclipse al agarrar', 'src/core/toggle.ts', swap('if (s.dragging && fired) {', 'if (s.dragging && s.checked) {'), UNIT, FAILED_UNIT],
+  ['gestos: agarrar apura la explosión', 'src/core/toggle.ts', swap('s.burst < s.grabbedBurst ? FOLLOW_RATE : wanted', 'FOLLOW_RATE'), UNIT, FAILED_UNIT],
+  ['gestos: el corte del sistema decide', 'src/input.ts', swap("e.type === 'pointerup' ? endDrag : cancelDrag", 'endDrag'), TOGGLE, FAILED_E2E],
   ['gestos: inercia que completa el eclipse', 'src/core/toggle.ts', swap('dragging: false, velocity };', 'dragging: false };'), UNIT, FAILED_UNIT],
   ['gestos: perder el primer tramo', 'src/input.ts', swap('anchor(anchorX + Math.sign(e.clientX - anchorX) * DRAG_SLOP);', 'anchor(e.clientX);'), TOGGLE, FAILED_E2E],
   ['gestos: ignorar pointercancel', 'src/input.ts', swap("  button.addEventListener('pointercancel', finish);\n", ''), TOGGLE, FAILED_E2E],
@@ -53,6 +58,9 @@ const cases = [
   ['imagen: tema de la página fijo', 'src/main.ts', swap("state.checked ? 'dark' : 'light'", "'light'"), TOGGLE, FAILED_E2E],
 
   ['luz: anochecer lineal, sin mirar el eclipse', 'src/core/ambience.ts', swap('ambientAt(Math.max(covered, night))', 'ambientAt(Math.max(progress, night))'), UNIT, FAILED_UNIT],
+  ['luz: amanecer atrasado respecto de la luna', 'src/core/ambience.ts', swap('smooth(0.14, 0.76, burst)', 'smooth(0.03, 0.42, burst)'), UNIT, FAILED_UNIT],
+  ['luz: la luna vuelve antes que el día', 'src/core/toggle.ts', swap('RETURN_SPRING = 4', 'RETURN_SPRING = 6.5'), UNIT, FAILED_UNIT],
+  ['imagen: chispas invisibles de día', 'src/render/sparks.ts', swap('.mul(outside).mul(0.95)', '.mul(0)'), SHADING, FAILED_E2E],
   ['luz: día de golpe al volver', 'src/core/ambience.ts', swap('Math.max(covered, night)', 'covered'), UNIT, FAILED_UNIT],
   ['luz: área tapada mal calculada', 'src/core/ambience.ts', swap('moon ** 2 * b - kite', 'moon ** 2 * b - kite / 2'), UNIT, FAILED_UNIT],
   ['luz: fondo frío de día', 'src/core/ambience.ts', swap('srgb(233, 227, 219)', 'srgb(219, 227, 233)'), E2E, FAILED_E2E],

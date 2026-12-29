@@ -136,7 +136,7 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 
 - En WebGPU las pruebas leen los píxeles desde una textura (`readFrame`). Ejecuta los mismos shaders, pero no prueba la presentación en pantalla.
 
-- Umbral de ida 0,8 y de vuelta 0,5. Al cruzarlo se confirma y la luna sigue sola, aunque el dedo no suelte.
+- Umbral de ida 0,8: al cruzarlo se confirma y la luna sigue sola, aunque el dedo no suelte. De vuelta es distinto: se decide al soltar, según de qué lado de 0,5 quedó la luna.
 - `aria-checked` cambia al confirmar; la escena llega después. En reposo siempre coinciden.
 - Movimiento reducido: la escena se oculta, salta y reaparece (0,35 s por lado). Arrastrar sigue moviendo la luna, porque ese movimiento lo hace la persona.
 
@@ -147,6 +147,38 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 - La trayectoria se escribe una sola vez (`src/core/trajectory.ts`) y corre con números en las pruebas y con nodos en la placa de video. No pueden diferir.
 - Si se vuelve a elegir oscuro con el sol destapado, las chispas en el aire siguen cayendo hasta que la luna tapa el sol.
 - El catálogo pesa 151 KB y llega a magnitud 7,5: más de lo que ve el ojo, para que en pantalla queden miles.
+
+## El regreso (después del cierre)
+
+El dueño dijo que pasar de oscuro a claro no se sentía orgánico. Medido contra el video de referencia:
+
+| | Referencia | Antes | Ahora |
+|---|---|---|---|
+| Con clic, el fondo empieza a aclarar | cerca de 0,8 s, con la luna en viaje | cerca de 1,2 s, con la luna quieta desde 0,7 s | cerca de 0,8 s, con la luna en viaje |
+| Chispas sobre el fondo claro | naranjas y rosas | casi blancas | naranjas, rosas y violetas |
+| Con la luna en la mano | las estrellas ya se desprenden | esperan al umbral | se desprenden apenas asoma el sol |
+
+Se probaron cuatro prototipos fuera del repo. El dueño eligió A (ritmo) más C (acompaña a la mano) con el color de B.
+
+Criterios:
+
+- **A.** A la vuelta amanece mientras la luna termina de rodar. `ambience.test.ts`.
+- **B.** De día la chispa es color que cubre, no luz que se suma. `shading.spec.ts`.
+- **C.** Mientras se arrastra desde oscuro, `burst` sigue a la luna para los dos lados, con velocidad limitada. `toggle.test.ts`.
+
+Si la persona se arrepiente:
+
+- Volver antes de soltar, o soltar con la luna pasando la mitad hacia el sol: queda oscuro y cada estrella vuelve a su lugar.
+- `aria-checked` cambia recién al soltar.
+- Si el sistema corta el gesto (`pointercancel`), no decide nada: queda oscuro.
+- Después de soltar vale la regla de siempre: otro toque invierte.
+- Agarrar la luna en plena explosión no la apura, y agarrarla camino al eclipse no suelta chispas antes de tiempo.
+
+El prototipo tenía un error que encontró una prueba vieja: ayudar a la luna camino al eclipse y soltarla temprano invertía la elección. Tres pruebas unitarias cambiaron porque exigían decidir la vuelta al cruzar; siguen comprobando lo mismo, al soltar.
+
+## Publicación
+
+Cada push a `claude/funny-meitner-ug4sp5` publica en https://ryseofkylo.github.io/dark-light-toggle-ideas/ con `.github/workflows/deploy.yml`. El flujo compila, pero no corre las pruebas: hay que correrlas antes.
 
 ## Revisiones
 

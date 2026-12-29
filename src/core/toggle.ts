@@ -17,6 +17,8 @@ export interface ToggleState {
   readonly dragging: boolean;
   /** Dónde estaba la luna al agarrarla. */
   readonly grabbed: number;
+  /** Fase de la explosión al agarrarla. */
+  readonly grabbedBurst: number;
   /** Si las chispas ya salieron con esta elección. */
   readonly fired: boolean;
   /** Posición de la luna en el paso anterior, para medir la velocidad del arrastre. */
@@ -25,19 +27,23 @@ export interface ToggleState {
 
 /** Punto donde el arrastre hacia el sol se confirma y salen las chispas. */
 export const ON_THRESHOLD = 0.8;
-/** Punto donde el arrastre de vuelta se confirma. Más corto que la ida: destapar el sol cuesta menos. */
+/** Soltar la luna de este punto para acá devuelve el día. La ida se confirma al cruzar; la vuelta, recién al soltar. */
 export const OFF_THRESHOLD = 0.5;
 export const BURST_SECONDS = 2.5;
 export const RETURN_SECONDS = 2;
 export const FADE_SECONDS = 0.35;
+/** Tope de velocidad de las estrellas cuando siguen a la mano, en fases por segundo. */
+export const FOLLOW_RATE = 0.8;
 
 const SPRING = 6.5;
+/** De vuelta la luna rueda más despacio: destapa el sol mientras amanece. */
+const RETURN_SPRING = 4;
 const RATE_SMOOTHING = 0.12;
 const MAX_STEP = 1 / 120;
 
 export function initialState(checked = false): ToggleState {
   const at = checked ? 1 : 0;
-  return { checked, progress: at, velocity: 0, burst: at, burstRate: 0, veil: 0, dragging: false, grabbed: at, fired: checked, previous: at };
+  return { checked, progress: at, velocity: 0, burst: at, burstRate: 0, veil: 0, dragging: false, grabbed: at, grabbedBurst: at, fired: checked, previous: at };
 }
 
 export function isSettled(s: ToggleState): boolean {
@@ -50,27 +56,31 @@ export function toggle(s: ToggleState): ToggleState {
 }
 
 export function startDrag(s: ToggleState): ToggleState {
-  return { ...s, dragging: true, velocity: 0, grabbed: s.progress, previous: s.progress };
+  return { ...s, dragging: true, velocity: 0, grabbed: s.progress, grabbedBurst: s.burst, previous: s.progress };
 }
 
-/** Mueve la luna. Al cruzar el umbral el gesto se da por terminado y la luna sigue sola. */
+/** Mueve la luna. De ida, al cruzar el umbral el gesto termina y la luna sigue sola. De vuelta sigue en la mano hasta soltarla. */
 export function dragTo(s: ToggleState, position: number): ToggleState {
   if (!s.dragging) return s;
   const progress = Math.min(1, Math.max(0, position));
   // Además de pasar el umbral, tiene que ir hacia ese lado: la luna se puede agarrar en pleno viaje.
-  const crossed = s.checked
-    ? progress <= OFF_THRESHOLD && progress < s.grabbed
-    : progress >= ON_THRESHOLD && progress > s.grabbed;
+  const crossed = !s.checked && progress >= ON_THRESHOLD && progress > s.grabbed;
   return crossed
-    ? { ...s, progress, checked: !s.checked, dragging: false, fired: false }
+    ? { ...s, progress, checked: true, dragging: false, fired: false }
     : { ...s, progress };
 }
 
 export function endDrag(s: ToggleState): ToggleState {
   if (!s.dragging) return s;
+  if (s.checked && s.progress <= OFF_THRESHOLD && s.progress < s.grabbed) return { ...s, checked: false, dragging: false, fired: false };
   // Sin inercia hacia afuera: soltar antes del umbral nunca puede completar el eclipse.
   const velocity = s.checked ? Math.max(0, s.velocity) : Math.min(0, s.velocity);
   return { ...s, dragging: false, velocity };
+}
+
+/** El sistema cortó el gesto: no es una decisión, así que la luna vuelve a donde estaba. */
+export function cancelDrag(s: ToggleState): ToggleState {
+  return s.dragging ? { ...s, dragging: false, velocity: 0 } : s;
 }
 
 export function step(s: ToggleState, seconds: number, reducedMotion = false): ToggleState {
@@ -85,6 +95,9 @@ export function step(s: ToggleState, seconds: number, reducedMotion = false): To
   return next;
 }
 
+/** Fase que les toca a las estrellas según dónde tiene la luna la mano. */
+const held = (progress: number): number => 0.3 + 0.7 * Math.min(1, progress / 0.94);
+
 function stepFull(s: ToggleState, dt: number): ToggleState {
   const target = s.checked ? 1 : 0;
   let { progress, velocity } = s;
@@ -93,11 +106,12 @@ function stepFull(s: ToggleState, dt: number): ToggleState {
     velocity += (measured - velocity) * 0.3;
   } else {
     // Resorte con amortiguación crítica, en su forma exacta: no depende del tamaño del paso.
+    const spring = s.checked || s.burst === 0 ? SPRING : RETURN_SPRING;
     const offset = progress - target;
-    const slope = velocity + SPRING * offset;
-    const decay = Math.exp(-SPRING * dt);
+    const slope = velocity + spring * offset;
+    const decay = Math.exp(-spring * dt);
     progress = target + (offset + slope * dt) * decay;
-    velocity = (velocity - SPRING * slope * dt) * decay;
+    velocity = (velocity - spring * slope * dt) * decay;
     if (progress < 0 || progress > 1) {
       progress = Math.min(1, Math.max(0, progress));
       velocity = 0;
@@ -110,7 +124,12 @@ function stepFull(s: ToggleState, dt: number): ToggleState {
 
   // Las chispas salen con el eclipse. Hasta entonces, las que estén en el aire siguen cayendo.
   const fired = s.checked && (s.fired || progress >= ON_THRESHOLD);
-  const wanted = fired ? 1 / BURST_SECONDS : -1 / RETURN_SECONDS;
+  let wanted = fired ? 1 / BURST_SECONDS : -1 / RETURN_SECONDS;
+  if (s.dragging && fired) {
+    // Con la luna en la mano las estrellas la siguen, para los dos lados. Más allá de donde ya estaban, a paso de explosión.
+    const rise = s.burst < s.grabbedBurst ? FOLLOW_RATE : wanted;
+    wanted = Math.min(rise, Math.max(-FOLLOW_RATE, (held(progress) - s.burst) * 7));
+  }
   let burstRate = s.burstRate + (wanted - s.burstRate) * (1 - Math.exp(-dt / RATE_SMOOTHING));
   let burst = s.burst + burstRate * dt;
   if (burst <= 0 || burst >= 1) {

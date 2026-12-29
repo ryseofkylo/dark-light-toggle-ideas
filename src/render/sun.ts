@@ -34,7 +34,7 @@ export function shadeSun(u: SceneUniforms, p: Vec2): Vec3 {
   const cooling = mix(live, warm, smoothstep(0, 0.6, u.ember));
   const surfaceLight = mix(cooling, ember, smoothstep(0.5, 1, u.ember));
   // Se enciende cuando las chispas salen o vuelven a entrar.
-  return surfaceLight.add(vec3(0.32, 0.22, 0.05).mul(u.sparks.x).mul(u.ember.oneMinus()));
+  return surfaceLight.add(vec3(0.12, 0.06, 0).mul(u.sparks.x).mul(u.ember.oneMinus()));
 }
 
 /** Resplandor en el aire alrededor del sol. Al taparse pasa del crema al durazno, como un atardecer. */

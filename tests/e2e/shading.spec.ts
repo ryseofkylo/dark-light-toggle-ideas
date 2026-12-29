@@ -185,3 +185,16 @@ test('al volver, el sol no se quema: conserva su disco amarillo', async ({ page 
     expect(burnt / all, `burst ${burst}`).toBeLessThan(0.04);
   }
 });
+
+test('al volver, las chispas se distinguen sobre el fondo ya claro', async ({ page }) => {
+  const at = await open(page, 0, 0.25, 0, 'medium');
+  let [background, vivid] = [0, 0];
+  // A la derecha del sol, donde no hay ni luna ni hueco.
+  for (let x = 1.4; x <= 2.2; x += 0.01) for (let y = -1.8; y <= 1.8; y += 0.01) {
+    const [r, g, b] = at.pixel(x, y);
+    if (Math.min(r, g, b) > 190) background++;
+    else if (Math.max(r, g, b) - Math.min(r, g, b) > 70) vivid++;
+  }
+  expect(background).toBeGreaterThan(5000);
+  expect(vivid).toBeGreaterThan(500);
+});

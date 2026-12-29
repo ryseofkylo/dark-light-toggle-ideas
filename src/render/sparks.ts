@@ -1,6 +1,6 @@
 import type { Node } from 'three/webgpu';
 import {
-  AdditiveBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry,
+  CustomBlending, OneFactor, OneMinusSrcAlphaFactor, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry,
 } from 'three/webgpu';
 import { attribute, color, cos, exp, float, Fn, fract, length, max, min, mix, positionGeometry, pow, select, sin, smoothstep, step, varying, vec2, vec4 } from 'three/tsl';
 import type { Particles } from '../core/particles';
@@ -46,7 +46,7 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
   geometry.setAttribute('sparkTarget', attributes.target);
   geometry.setAttribute('sparkTint', attributes.tint);
 
-  const material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: AdditiveBlending });
+  const material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   const seed = attribute<'vec4'>('sparkSeed', 'vec4');
   const target = attribute<'vec4'>('sparkTarget', 'vec4');
   const tint = attribute<'vec3'>('sparkTint', 'vec3');
@@ -77,15 +77,22 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
     mix(mix(color('#ffd98a'), color('#ff9440'), smoothstep(0.05, 0.2, heat)), color('#f2508a'), smoothstep(0.2, 0.4, heat)),
     color('#7f68ff'), smoothstep(0.42, 0.68, heat),
   );
-  const sparkLight = rare.mul(1.5).add(0.05).mul(mix(1.5, 0.9, smoothstep(0, 0.35, heat))).mul(state.glow)
-    // De día alcanza con menos: sumadas sobre la cerámica clara la quemarían.
-    .mul(mix(1, 0.16, smoothstep(0.02, 0.6, u.ambient.y)))
-    // Sobre el sol ya encendido, casi nada: borrarían su disco.
-    .mul(mix(1, mix(0.12, 1, smoothstep(0.9, 2.4, length(vec2(state.x, state.y)).div(u.sunRadius))), smoothstep(0.02, 0.16, u.ambient.y)));
+  const sparkLight = rare.mul(1.5).add(0.05).mul(mix(1.5, 0.9, smoothstep(0, 0.35, heat))).mul(state.glow);
+  // De noche la chispa es luz y se suma. De día la luz no se ve sobre un fondo claro: pasa a ser color que lo cubre.
+  const day = smoothstep(0.03, 0.42, u.ambient.y);
+  const outside = smoothstep(0.96, 1.25, length(vec2(state.x, state.y)).div(u.sunRadius));
+  const tone = heat.add(seed.w.sub(0.5).mul(0.2));
+  const dayHue = mix(
+    mix(mix(color('#ffa61f'), color('#ff7424'), smoothstep(0.04, 0.16, tone)), color('#ee3f78'), smoothstep(0.18, 0.34, tone)),
+    color('#7655ee'), smoothstep(0.34, 0.5, tone),
+  );
+  const pigment = smoothstep(0.02, 0.4, rare).mul(state.glow.mul(1.8).min(1)).mul(day).mul(outside).mul(0.95).mul(step(1e-6, u.burst));
+  const flying = sparkLight.mul(day.oneMinus()).mul(mix(1, mix(0.12, 1, outside), smoothstep(0, 0.2, day)));
 
-  const share = starLight.div(max(starLight.add(sparkLight), 1e-4));
+
+  const share = starLight.div(max(starLight.add(flying).add(pigment), 1e-4));
   const size = mix(sparkSize, starSize, share).mul(u.pixelRatio).toVar();
-  const light = mix(hue, tint, share).mul(starLight.add(sparkLight)).mul(step(1e-6, u.burst));
+  const light = mix(hue, tint, share).mul(starLight.add(flying)).mul(step(1e-6, u.burst));
 
   // El trazo va de la cola a la cabeza, con margen a los lados para el halo.
   const [head, tail] = [vec2(after.x, after.y), vec2(before.x, before.y)];
@@ -93,7 +100,7 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
   const stretch = length(span);
   const along = select(stretch.greaterThan(u.pixel.mul(0.05)), span.div(max(stretch, 1e-6)), vec2(1, 0));
   const across = vec2(along.y.negate(), along.x);
-  const visible = step(0.004, starLight.add(sparkLight));
+  const visible = step(0.004, starLight.add(flying).add(pigment));
   const margin = size.mul(3).add(1);
   const halfLength = stretch.div(u.pixel).mul(0.5);
   const local = positionGeometry.xy.mul(vec2(halfLength.add(margin), margin)).mul(visible);
@@ -102,6 +109,7 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
   material.vertexNode = vec4(world.x.div(u.aspect), world.y, 0, 1);
 
   const vLight = varying(light);
+  const vPigment = varying(vec4(dayHue.mul(pigment), pigment));
   const vLocal = varying(local);
   const vHalf = varying(halfLength);
   const vSize = varying(size);
@@ -118,7 +126,9 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
     const taper = float(1).sub(vLocal.x.abs().div(vHalf.add(vSize))).clamp(0, 1).sqrt();
     // La luna pasa por delante.
     const uncovered = smoothstep(u.moonRadius.sub(u.pixel), u.moonRadius.add(u.pixel), length(vWorld.sub(vec2(u.moonX, 0))));
-    return vec4(vLight.mul(mix(core, point, vStar).mul(mix(1, taper, smoothstep(0, 4, vHalf))).add(halo)).mul(uncovered), 1);
+    const shape = mix(core, point, vStar).mul(mix(1, taper, smoothstep(0, 4, vHalf)));
+    // Color ya multiplicado por su opacidad: con opacidad cero, suma.
+    return vec4(vLight.mul(shape.add(halo)), 0).add(vPigment.mul(shape)).mul(uncovered);
   })();
 
   const mesh = new Mesh(geometry, material);

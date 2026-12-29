@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { ambienceAt, coverage } from '../../src/core/ambience';
 import { computeLayout, moonX } from '../../src/core/layout';
+import { initialState, step, toggle } from '../../src/core/toggle';
 
 const layout = computeLayout(1600, 900);
 const steps = Array.from({ length: 1001 }, (_, i) => i / 1000);
@@ -51,6 +52,19 @@ test('a la vuelta sigue siendo de noche mientras haya estrellas, y el sol asoma 
     expect(now.sunlight).toBeGreaterThanOrEqual(before.sunlight - 1e-9);
     before = now;
   }
+});
+
+test('a la vuelta amanece mientras la luna termina de rodar, no después', () => {
+  let s = toggle(initialState(true));
+  let [arrival, halfway, t] = [0, 0, 0];
+  while (s.burst > 0) {
+    s = step(s, 1 / 60);
+    t += 1 / 60;
+    if (!arrival && s.progress < 0.1) arrival = t;
+    // A la vista: la pantalla muestra más o menos la raíz de la luz.
+    if (!halfway && Math.sqrt(light(s.progress, s.burst) / light(0, 0)) > 0.5) halfway = t;
+  }
+  expect(Math.abs(halfway - arrival)).toBeLessThan(0.25);
 });
 
 test('las chispas iluminan solo mientras vuelan: primero doradas y al final violetas', () => {

@@ -78,6 +78,22 @@ test('arrastre completo: ida y vuelta', async ({ page }) => {
   await expectSettled(page, false);
 });
 
+test('arrepentirse de volver: la luna sigue en la mano y todo queda como estaba', async ({ page }) => {
+  await open(page);
+  await page.getByRole('switch').click();
+  await expectSettled(page, true);
+  await drag(page, 1, 0.25, false);
+  await page.evaluate(() => { (window as unknown as Api).__eclipse.advance(1); });
+  const away = await state(page);
+  expect(away).toMatchObject({ checked: true, dragging: true });
+  expect(away.burst).toBeLessThan(0.7);
+  await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  const back = await at(page, 0.8);
+  await page.mouse.move(back.x, back.y, { steps: 6 });
+  await page.mouse.up();
+  await expectSettled(page, true);
+});
+
 test('arrastre cancelado: vuelve y nunca dispara', async ({ page }) => {
   await open(page);
   await page.evaluate(() => {
@@ -299,6 +315,18 @@ test('un gesto cancelado por el sistema suelta la luna, y un clic sin puntero si
   // Lo que hace un lector de pantalla: un clic sin gesto previo.
   await page.getByRole('switch').evaluate((b: HTMLElement) => { b.click(); });
   await expectSettled(page, true);
+  await page.mouse.up();
+  await expectSettled(page, true);
+});
+
+test('si el sistema corta el arrastre de vuelta, sigue oscuro', async ({ page }) => {
+  await open(page);
+  await page.getByRole('switch').click();
+  await expectSettled(page, true);
+  await drag(page, 1, 0.1, false);
+  await page.getByRole('switch').evaluate((b: HTMLElement) => {
+    b.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true }));
+  });
   await page.mouse.up();
   await expectSettled(page, true);
 });

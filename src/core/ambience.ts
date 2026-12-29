@@ -70,8 +70,8 @@ function ambientAt(amount: number): Rgb {
  */
 export function ambienceAt(layout: Layout, progress: number, burst: number): Ambience {
   const covered = coverage(Math.abs(layout.sunX - moonX(layout, progress)), layout.sunRadius, layout.moonRadius);
-  const ember = smooth(0.1, 0.7, burst);
-  const night = smooth(0.03, 0.42, burst);
+  const ember = smooth(0.42, 0.96, burst);
+  const night = smooth(0.14, 0.76, burst);
   return {
     coverage: covered,
     sunlight: (1 - covered) * (1 - 0.93 * ember),

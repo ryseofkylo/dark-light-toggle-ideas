@@ -1,5 +1,5 @@
 import type { ToggleState } from './core/toggle';
-import { dragTo, endDrag, startDrag, toggle } from './core/toggle';
+import { cancelDrag, dragTo, endDrag, startDrag, toggle } from './core/toggle';
 
 /** Píxeles que hay que moverse para que un toque pase a ser un arrastre. */
 const DRAG_SLOP = 6;
@@ -46,14 +46,14 @@ export function bindInput(button: HTMLButtonElement, host: InputHost): { rebase(
       anchor(anchorX + Math.sign(e.clientX - anchorX) * DRAG_SLOP);
       host.set(startDrag(host.get()));
     }
-    // Si el gesto ya cruzó el umbral, `dragTo` lo ignora hasta el próximo toque.
+    // De ida, si el gesto ya cruzó el umbral, `dragTo` lo ignora hasta el próximo toque.
     host.set(dragTo(host.get(), anchorProgress + (e.clientX - anchorX) / host.travelPixels()));
   });
 
   const finish = (e: PointerEvent): void => {
     if (e.pointerId !== pointer) return;
     pointer = null;
-    host.set(endDrag(host.get()));
+    host.set((e.type === 'pointerup' ? endDrag : cancelDrag)(host.get()));
   };
   button.addEventListener('pointerup', finish);
   button.addEventListener('pointercancel', finish);
