@@ -161,7 +161,7 @@ test('las chispas iluminan la cerámica a su alrededor', async ({ page }) => {
 
 test('al volver, el sol no se quema: conserva su disco amarillo', async ({ page }) => {
   // Con calidad alta, que es donde se acumulan las chispas.
-  for (const burst of [0.1, 0.15]) {
+  for (const burst of [0.1, 0.15, 0.22, 0.28]) {
     const at = await open(page, 0, burst, 0, 'high');
     let [burnt, all] = [0, 0];
     for (let x = -0.8; x <= 0.8; x += 0.02) for (let y = -0.8; y <= 0.8; y += 0.02) {

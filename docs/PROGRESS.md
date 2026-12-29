@@ -95,7 +95,7 @@ Los criterios de las etapas 5 y 6 se escribieron junto con el código y no antes
 | 5.4 | Las chispas iluminan la cerámica, la luna y el sol | `shading.spec.ts` y capturas | VERIFICADO | "Chispas iluminando al revés" y "no iluminan la cerámica" detectados |
 | 5.5 | 50 ciclos no aumentan la memoria de forma sostenida | Medición aparte y `robust.spec.ts` | VERIFICADO | Con 60 ciclos: 5,49 → 6,11 MB. Sin ciclos, el mismo tiempo: 5,50 → 6,00. Objetos en la placa: constantes. "Una fuga por noche" detectado |
 | 5.6 | Igual en los dos motores | Diferencia de píxeles | VERIFICADO | Media 0,006/255, máximo 13 |
-| 5.7 | Al volver se distingue el disco del sol | `shading.spec.ts` con `burst` 0,05 a 0,2 | VERIFICADO | El revisor midió que se quemaba. Corregido. "El sol se quema al volver" detectado |
+| 5.7 | Al volver se distingue el disco del sol | `shading.spec.ts` con `burst` 0,1 a 0,28 en calidad alta | VERIFICADO | El revisor midió que se quemaba. Corregido. "El sol se quema al volver" detectado |
 | 5.8 | La explosión empieza sin compilar nada nuevo | `robust.spec.ts` | VERIFICADO | "Compilar recién al explotar" detectado |
 | 5.9 | Fluidez | — | **NO VERIFICABLE ACÁ** | Sin placa de video |
 

@@ -74,7 +74,7 @@ const cases = [
   ['chispas: compilar recién al explotar', 'src/render/sparks.ts', swap('geometry.instanceCount = flying ? particles.count : 1;', 'geometry.instanceCount = particles.count; mesh.visible = flying;'), ROBUST, FAILED_E2E],
   ['imagen: rosa y violeta cambiados', 'src/render/sparks.ts', (s) => s.replace("color('#f2508a')", "color('#X')").replace("color('#7f68ff')", "color('#f2508a')").replace("color('#X')", "color('#7f68ff')"), SHADING, FAILED_E2E],
   ['imagen: las chispas no iluminan la cerámica', 'src/render/backdrop.ts', swap('.mul(0.085)', '.mul(0)'), SHADING, FAILED_E2E],
-  ['imagen: el sol se quema al volver', 'src/render/sparks.ts', swap('mix(0.03, 0.16,', 'mix(0.3, 0.3,'), SHADING, FAILED_E2E],
+  ['imagen: el sol se quema al volver', 'src/render/sparks.ts', swap('mix(1, mix(0.12, 1,', 'mix(1, mix(1, 1,'), SHADING, FAILED_E2E],
   ['imagen: el fondo salta con movimiento reducido', 'src/style.css', swap(' transition: background-color 0.6s;', ''), TOGGLE, FAILED_E2E],
   ['cierre: no rearmar tras perder la placa', 'src/main.ts', swap('startStage().catch(reportStart); }, 250', '/* nada */ }, 250'), ROBUST, FAILED_E2E],
   ['cierre: sonido encendido de entrada', 'src/sound.ts', swap('let enabled = false;', 'let enabled = true; setTimeout(() => { apply(); });'), ROBUST, FAILED_E2E],

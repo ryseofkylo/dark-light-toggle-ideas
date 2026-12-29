@@ -78,8 +78,10 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
     color('#7f68ff'), smoothstep(0.42, 0.68, heat),
   );
   const sparkLight = rare.mul(1.5).add(0.05).mul(mix(1.5, 0.9, smoothstep(0, 0.35, heat))).mul(state.glow)
-    // De día alcanza con menos: sumadas sobre la cerámica clara la quemarían. Sobre el sol, casi nada: lo borrarían.
-    .mul(mix(1, mix(0.03, 0.16, smoothstep(0.9, 2.6, length(vec2(state.x, state.y)).div(u.sunRadius))), smoothstep(0.02, 0.6, u.ambient.y)));
+    // De día alcanza con menos: sumadas sobre la cerámica clara la quemarían.
+    .mul(mix(1, 0.16, smoothstep(0.02, 0.6, u.ambient.y)))
+    // Sobre el sol ya encendido, casi nada: borrarían su disco.
+    .mul(mix(1, mix(0.12, 1, smoothstep(0.9, 2.4, length(vec2(state.x, state.y)).div(u.sunRadius))), smoothstep(0.02, 0.16, u.ambient.y)));
 
   const share = starLight.div(max(starLight.add(sparkLight), 1e-4));
   const size = mix(sparkSize, starSize, share).mul(u.pixelRatio).toVar();
