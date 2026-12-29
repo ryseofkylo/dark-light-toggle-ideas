@@ -70,4 +70,4 @@ npm run verify
 ```
 
 - `node scripts/break-verify.mjs [filtro]` mete errores a propósito y confirma que las pruebas los detectan.
-- `node scripts/build-stars.mjs` y `python scripts/build-moon.py` regeneran los datos.
+- `node scripts/build-stars.mjs`, `python scripts/build-moon.py` y `python scripts/build-sun.py` regeneran los datos.

@@ -4,7 +4,7 @@ import {
   clamp, dot, If, exp, float, Fn, length, max, mix, normalize, positionGeometry, pow, screenCoordinate, smoothstep, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { corona, coronaSpill, limbLight } from './corona';
-import type { MoonMaps } from './moon';
+import type { SceneMaps } from './maps';
 import { shadeMoon } from './moon';
 import type { Float, Vec2, Vec3 } from './shading';
 import { grooveDistance, hash3, heights, KEY_LIGHT, noise3, shoulder, sphereShadow } from './shading';
@@ -84,7 +84,7 @@ function layer(u: SceneUniforms, order: number, center: Uniform | null, radius: 
 }
 
 /** Cerámica, sol y luna, en ese orden. */
-export function createBackdrop(u: SceneUniforms, maps: MoonMaps) {
+export function createBackdrop(u: SceneUniforms, maps: SceneMaps) {
   const disc = (p: Vec2, center: Uniform, radius: Uniform) =>
     smoothstep(u.pixel.negate(), u.pixel, length(p.sub(vec2(center, 0))).sub(radius)).oneMinus();
   const meshes = [
@@ -95,7 +95,7 @@ export function createBackdrop(u: SceneUniforms, maps: MoonMaps) {
       If(u.coverage.greaterThan(0), () => { c.addAssign(limbLight(u, maps.relief, p)); });
       return vec4(finish(c), 1);
     }),
-    layer(u, 1, u.sunX, u.sunRadius, (p) => vec4(finish(shadeSun(u, p).mul(u.headroom.sub(1).mul(0.5).add(1)), u.headroom), disc(p, u.sunX, u.sunRadius))),
+    layer(u, 1, u.sunX, u.sunRadius, (p) => vec4(finish(shadeSun(u, maps.sun, p).mul(u.headroom.sub(1).mul(0.5).add(1)), u.headroom), disc(p, u.sunX, u.sunRadius))),
     layer(u, 2, u.moonX, u.moonRadius, (p) => vec4(finish(shadeMoon(u, maps, p).add(limbLight(u, maps.relief, p)).add(coronaSpill(u, p))), disc(p, u.moonX, u.moonRadius))),
   ];
   const group = new Group().add(...meshes);

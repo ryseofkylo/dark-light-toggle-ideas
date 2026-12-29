@@ -109,6 +109,7 @@ export async function createStage(canvas: HTMLCanvasElement, options: StageOptio
       maps = next;
       textures.color.dispose();
       textures.relief.dispose();
+      textures.sun.dispose();
       textures = toTextures(maps);
       buildBackdrop();
     },
