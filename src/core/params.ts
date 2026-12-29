@@ -22,9 +22,10 @@ function unit(value: string | null): number | null {
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
 }
 
+/** Entre 1900 y 2100, donde valen las fórmulas de `astro.ts`. */
 function isRealDate(value: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!m) return false;
+  if (!m || Number(m[1]) < 1900 || Number(m[1]) > 2100) return false;
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
 }

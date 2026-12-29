@@ -10,10 +10,10 @@ export function createBackdrop(u: SceneUniforms): Mesh {
 
   material.colorNode = Fn(() => {
     const disc = (x: typeof u.sunX) =>
-      smoothstep(u.pixel, u.pixel.negate(), length(p.sub(vec2(x, 0))).sub(u.radius));
+      smoothstep(u.pixel.negate(), u.pixel, length(p.sub(vec2(x, 0))).sub(u.radius)).oneMinus();
     const q = abs(p).sub(vec2(u.groove.x.sub(u.groove.y), 0));
     const pill = length(max(q, 0)).add(min(max(q.x, q.y), 0)).sub(u.groove.y);
-    const inGroove = smoothstep(u.pixel, u.pixel.negate(), pill);
+    const inGroove = smoothstep(u.pixel.negate(), u.pixel, pill).oneMinus();
 
     const back = mix(color('#ece4d4'), color('#141b29'), u.progress);
     const groove = mix(color('#d8cdb8'), color('#0c111b'), u.progress);
@@ -23,7 +23,7 @@ export function createBackdrop(u: SceneUniforms): Mesh {
     // Una marca descentrada deja ver que la luna rueda.
     const local = p.sub(vec2(u.moonX, 0)).div(u.radius);
     const mark = vec2(cos(u.roll), sin(u.roll)).mul(0.55);
-    const spot = smoothstep(0.2, 0.17, length(local.sub(mark)));
+    const spot = smoothstep(0.17, 0.2, length(local.sub(mark))).oneMinus();
     const face = mix(color('#a9a59d'), color('#020203'), u.progress);
     c.assign(mix(c, mix(face, face.mul(0.6), spot), disc(u.moonX)));
     return vec4(c, 1);

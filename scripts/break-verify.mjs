@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 
 const UNIT = 'npm run test';
 const E2E = 'npm run build && npx playwright test --project=webgl2 -x';
+const SKY = 'npm run build && npx playwright test sky --project=webgl2 -x';
 const TOGGLE = 'npm run build && npx playwright test toggle --project=webgl2 -x';
 const FAILED_UNIT = /Tests\s+.*\d+ failed/;
 const FAILED_E2E = /✘/;
@@ -48,11 +49,17 @@ const cases = [
   ['imagen: corte seco con movimiento reducido', 'src/main.ts', swap('String(1 - state.veil * state.veil * (3 - 2 * state.veil))', "'1'"), TOGGLE, FAILED_E2E],
   ['imagen: tema de la página fijo', 'src/main.ts', swap("state.checked ? 'dark' : 'light'", "'light'"), TOGGLE, FAILED_E2E],
 
+  ['gestos: arrastre con movimiento reducido', 'src/core/toggle.ts', swap('s.dragging ? s.progress : target;', 'target;'), UNIT, FAILED_UNIT],
   ['cielo: sin precesión', 'src/core/astro.ts', swap("frame === 'j2000' ? precession(ms) :", ''), UNIT, FAILED_UNIT],
   ['cielo: longitud con signo cambiado', 'src/core/astro.ts', swap('+ longitude * DEG', '- longitude * DEG'), UNIT, FAILED_UNIT],
   ['cielo: hora de otra zona', 'src/core/astro.ts', swap('America/Argentina/Mendoza', 'America/Santiago'), UNIT, FAILED_UNIT],
   ['cielo: este y oeste cambiados', 'src/core/sky.ts', swap('x: scale *', 'x: -scale *'), UNIT, FAILED_UNIT],
   ['cielo: estrellas bajo el horizonte', 'src/core/particles.ts', swap('if (position.altitude <= 0) continue;', ''), UNIT, FAILED_UNIT],
+  ['cielo: crepúsculo contado como día', 'src/core/astro.ts', swap('-0.833 * DEG', '-18 * DEG'), UNIT, FAILED_UNIT],
+  ['cielo: color de otra estrella', 'src/core/particles.ts', swap('catalog.bv[i]', 'catalog.bv[slot]'), UNIT, FAILED_UNIT],
+  ['cielo: aceptar un catálogo alterado', 'src/core/sky.ts', swap(' || head.getUint32(8, true) !== hash', ''), UNIT, FAILED_UNIT],
+  ['cielo: no actualizar la noche', 'src/main.ts', swap('beforeBurst = updateSky;', ''), SKY, FAILED_E2E],
+  ['chispas: dibujadas sobre la luna', 'src/render/sparks.ts', swap('.mul(uncovered)', ''), SKY, FAILED_E2E],
   ['chispas: no llegan a su estrella', 'src/core/trajectory.ts', swap('const left = o.pow(o.sub(one,', 'const left = o.pow(o.sub(o.num(1.05),'), UNIT, FAILED_UNIT],
   ['chispas: salto a mitad de camino', 'src/core/trajectory.ts', swap('  const c = o.cos(turn);', '  const c = o.cos(burst as unknown as number > 0.5 ? turn : o.add(turn, o.num(0.1)));'), UNIT, FAILED_UNIT],
   ['chispas: el dibujo invierte el eje vertical', 'src/render/sparks.ts', swap('vec2(u.sunX.add(state.x), state.y)', 'vec2(u.sunX.add(state.x), state.y.negate())'), E2E, FAILED_E2E],

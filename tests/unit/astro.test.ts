@@ -63,6 +63,25 @@ describe('comparación con el Observatorio Naval de EE. UU.', () => {
   });
 });
 
+test('magnitudes y colores conocidos sobreviven al archivo reducido', () => {
+  const index = (name: string) => (names as Record<string, number>)[name] ?? -1;
+  const known = { Sirius: [-1.44, 0.01], Canopus: [-0.62, 0.16], Betelgeuse: [0.45, 1.5], Rigel: [0.18, -0.03] };
+  for (const [name, [magnitude = NaN, bv = NaN]] of Object.entries(known)) {
+    expect(Math.abs((catalog.magnitude[index(name)] ?? NaN) - magnitude), name).toBeLessThan(0.05);
+    expect(Math.abs((catalog.bv[index(name)] ?? NaN) - bv), name).toBeLessThan(0.03);
+  }
+});
+
+test('un catálogo cortado, alterado o que no es un catálogo se rechaza', () => {
+  const whole = new Uint8Array(file);
+  const changed = whole.slice();
+  changed[5000] = (changed[5000] ?? 0) ^ 1;
+  const html = new TextEncoder().encode('<!doctype html><html></html>'.padEnd(6000, ' '));
+  for (const bad of [new Uint8Array(0), whole.slice(0, 6), whole.slice(0, 6012), whole.slice(0, -6), changed, html]) {
+    expect(() => decodeCatalog(bad.slice().buffer)).toThrow('Catálogo dañado');
+  }
+});
+
 test('la altura del Sol coincide con astronomy-engine', () => {
   const observer = new Astronomy.Observer(latitude, longitude, 0);
   for (let i = 0; i < 300; i++) {
@@ -79,6 +98,17 @@ describe('hora de Mendoza', () => {
   });
   test('de noche se usa el momento pedido, también después de medianoche', () => {
     for (const utc of ['2026-12-30T02:30:00Z', '2026-12-30T06:00:00Z']) expect(skyInstant(Date.parse(utc))).toBe(Date.parse(utc));
+  });
+  test('el día termina con la puesta del Sol, no con el crepúsculo', () => {
+    let changes = 0;
+    for (let ms = Date.parse('2026-12-29T22:00:00Z'); ms < Date.parse('2026-12-30T01:00:00Z'); ms += 60_000) {
+      const day = skyInstant(ms) !== ms;
+      if (day === (skyInstant(ms + 60_000) !== ms + 60_000)) continue;
+      changes++;
+      expect(sunAltitude(ms, latitude, longitude) / DEG).toBeGreaterThan(-0.84);
+      expect(sunAltitude(ms + 60_000, latitude, longitude) / DEG).toBeLessThan(-0.82);
+    }
+    expect(changes).toBe(1);
   });
   test('ida y vuelta, incluido el horario de verano de 2008', () => {
     expect(fromLocal('2026-06-21', '22:00')).toBe(Date.parse('2026-06-22T01:00:00Z'));

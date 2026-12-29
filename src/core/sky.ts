@@ -10,11 +10,20 @@ export interface Catalog {
   readonly bv: Float32Array;
 }
 
-/** Lee el binario de `scripts/build-stars.mjs`. */
+const HEADER = 12;
+const MAGIC = 0x31475948; // 'HYG1'
+
+/** Lee el binario de `scripts/build-stars.mjs`. Rechaza cualquier otra cosa: un dato dañado sería una estrella inventada. */
 export function decodeCatalog(buffer: ArrayBuffer): Catalog {
-  if (buffer.byteLength === 0 || buffer.byteLength % 6 !== 0) throw new Error('Catálogo dañado');
-  const view = new DataView(buffer);
-  const count = buffer.byteLength / 6;
+  const bytes = new Uint8Array(buffer);
+  const head = new DataView(buffer);
+  const count = bytes.length > HEADER ? head.getUint32(4, true) : 0;
+  let hash = 0x811c9dc5;
+  for (let i = HEADER; i < bytes.length; i++) hash = Math.imul(hash ^ (bytes[i] ?? 0), 0x01000193) >>> 0;
+  if (count === 0 || head.getUint32(0, true) !== MAGIC || bytes.length !== HEADER + count * 6 || head.getUint32(8, true) !== hash) {
+    throw new Error('Catálogo dañado');
+  }
+  const view = new DataView(buffer, HEADER);
   const ra = new Float64Array(count);
   const dec = new Float64Array(count);
   const magnitude = new Float32Array(count);

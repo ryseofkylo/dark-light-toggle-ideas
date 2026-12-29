@@ -15,6 +15,7 @@ test.each(['', '&test=0', '&test='])('sin test=1 se ignoran (%s)', (suffix) => {
 });
 
 test('los valores inválidos se descartan y los números se acotan', () => {
+  expect(parseParams('?test=1&date=0001-01-01').date).toBeNull();
   const p = parseParams('?test=1&date=2026-02-30&time=25:00&progress=9&burst=x&quality=ultra');
   expect(p).toMatchObject({ date: null, time: null, progress: 1, burst: null, quality: null });
 });

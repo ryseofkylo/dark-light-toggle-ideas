@@ -70,7 +70,9 @@ async function loadCatalog(): Promise<Catalog | null> {
   }
 }
 
-const [{ renderer, backend }, catalog] = await Promise.all([createRenderer(canvas, params.forceWebGL), loadCatalog()]);
+let catalog: Catalog | null = null;
+const loading = loadCatalog();
+const { renderer, backend } = await createRenderer(canvas, params.forceWebGL);
 const uniforms = createUniforms();
 const scene = new Scene();
 const camera = new OrthographicCamera();
@@ -95,6 +97,26 @@ function updateSky(): void {
 beforeBurst = updateSky;
 updateSky();
 
+/** El catálogo ya llegó pero todavía no se dibuja: cambiar las chispas en pleno vuelo sería un salto. */
+let skyPending = false;
+
+function showPendingSky(): void {
+  const burst = params.burst ?? state.burst;
+  const pinned = params.burst !== null;
+  if (!skyPending || (!pinned && burst > 0 && burst < 1)) return;
+  skyPending = false;
+  sky = NaN;
+  updateSky();
+  uniforms.skyFade.value = burst === 1 && !pinned ? 0 : 1;
+  document.documentElement.dataset.sky = 'ready';
+}
+
+void loading.then((loaded) => {
+  catalog = loaded;
+  skyPending = loaded !== null;
+  if (!loaded) document.documentElement.dataset.sky = 'missing';
+});
+
 function resize(): void {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight, false);
@@ -115,8 +137,11 @@ let frames = 0;
 let busy = false;
 let last = performance.now();
 function frame(now: number): void {
-  publish(step(state, (now - last) / 1000, reducedMotion.matches));
+  const elapsed = (now - last) / 1000;
+  publish(step(state, elapsed, reducedMotion.matches));
   last = now;
+  showPendingSky();
+  uniforms.skyFade.value = Math.min(1, uniforms.skyFade.value + elapsed);
   if (busy) return;
   draw();
   if (renderer.info.render.drawCalls > 0) frames++;

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { createHorizon, DEG, MENDOZA } from '../../src/core/astro';
-import { createParticles, NOT_A_STAR, PARTICLE_QUALITY } from '../../src/core/particles';
+import { createParticles, starColor, NOT_A_STAR, PARTICLE_QUALITY } from '../../src/core/particles';
 import { decodeCatalog, projectSky } from '../../src/core/sky';
 import { initialState, step, toggle } from '../../src/core/toggle';
 import type { Spark } from '../../src/core/trajectory';
@@ -53,6 +53,18 @@ test('con burst en 1, cada chispa asignada está sobre su estrella', () => {
     expect(p.star).toBe(1);
     expect(p.glow).toBe(0);
   }
+});
+
+test('cada chispa lleva el brillo y el color de su propia estrella', () => {
+  for (let i = 0; i < particles.starCount; i += 7) {
+    const c = particles.starIndex[i] ?? 0;
+    expect(particles.target[i * 4 + 3]).toBe(catalog.magnitude[c]);
+    expect(Array.from(particles.tint.subarray(i * 3, i * 3 + 3))).toEqual(starColor(catalog.bv[c] ?? NaN).map(Math.fround));
+  }
+  const [blue, white, red] = [starColor(-0.2), starColor(0.1), starColor(1.6)];
+  expect(blue[2]).toBeGreaterThan(blue[0] * 1.2);
+  expect(red[0]).toBeGreaterThan(red[2] * 1.5);
+  expect(white[0] / white[2]).toBeGreaterThan(0.75);
 });
 
 test('con burst en 0 todas están dentro del sol e invisibles; con 1 solo quedan estrellas', () => {

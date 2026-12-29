@@ -1,6 +1,7 @@
 // Reduce el catálogo HYG 4.2 a un binario chico para la web.
 // Uso: node scripts/build-stars.mjs [ruta a hygdata_v42.csv.gz]   (sin ruta, lo descarga a .cache/)
-// Formato, 6 bytes por estrella, de la más brillante a la más tenue:
+// Cabecera de 12 bytes: 'HYG1', cantidad de estrellas uint32, suma FNV-1a de los datos uint32.
+// Después, 6 bytes por estrella, de la más brillante a la más tenue:
 //   ascensión recta uint16 (0..65536 = 0..24 h), declinación int16 (±32767 = ±90°),
 //   magnitud uint8 ((mag + 2) * 25), índice de color B−V uint8 ((bv + 0.5) * 80)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -42,7 +43,13 @@ stars.forEach((s, i) => {
   out.writeUInt8(byte((s.mag + 2) * 25), i * 6 + 4);
   out.writeUInt8(byte((s.bv + 0.5) * 80), i * 6 + 5);
 });
-writeFileSync('src/data/stars.bin', out);
+let hash = 0x811c9dc5;
+for (const b of out) hash = Math.imul(hash ^ b, 0x01000193) >>> 0;
+const head = Buffer.alloc(12);
+head.write('HYG1', 'latin1');
+head.writeUInt32LE(stars.length, 4);
+head.writeUInt32LE(hash, 8);
+writeFileSync('src/data/stars.bin', Buffer.concat([head, out]));
 
 // Índices de estrellas con nombre: solo para las pruebas.
 const names = Object.fromEntries(stars.flatMap((s, i) => (s.name ? [[s.name, i]] : [])));

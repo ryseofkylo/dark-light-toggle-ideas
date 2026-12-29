@@ -17,6 +17,8 @@ export function createUniforms() {
     pixel: uniform(0),
     /** Píxeles físicos por píxel CSS. */
     pixelRatio: uniform(1),
+    /** Aparición de las estrellas si el catálogo llega cuando ya es de noche. */
+    skyFade: uniform(1),
   };
   return {
     ...u,

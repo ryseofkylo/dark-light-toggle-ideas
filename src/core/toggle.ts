@@ -124,9 +124,10 @@ function stepFull(s: ToggleState, dt: number): ToggleState {
 /** Sin animar la escena: se oculta, salta al destino y vuelve a aparecer. */
 function stepReduced(s: ToggleState, dt: number): ToggleState {
   const target = s.checked ? 1 : 0;
-  const arrived = s.dragging || (s.progress === target && s.burst === target);
+  const progress = s.dragging ? s.progress : target;
+  const arrived = s.progress === progress && s.burst === target;
   const moved = { ...s, velocity: 0, burstRate: 0, previous: s.progress };
   if (arrived) return { ...moved, veil: Math.max(0, s.veil - dt / FADE_SECONDS) };
   const veil = Math.min(1, s.veil + dt / FADE_SECONDS);
-  return veil < 1 ? { ...moved, veil } : { ...moved, veil, progress: target, burst: target, fired: s.checked, previous: target };
+  return veil < 1 ? { ...moved, veil } : { ...moved, veil, progress, burst: target, fired: s.checked, previous: progress };
 }

@@ -15,6 +15,7 @@ interface Api {
 async function open(page: Page, query: string): Promise<Layout> {
   await page.goto(`/?test=1&${query}`);
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-sky', /./);
   return page.evaluate(() => (window as unknown as Api).__eclipse.layout());
 }
 
@@ -104,8 +105,52 @@ test('interrumpir a mitad de la explosión: vuelve por el mismo camino, sin salt
   expect(back.at(-1)).toBe(0);
 });
 
+test('ninguna chispa ni estrella se dibuja sobre la luna', async ({ page }) => {
+  for (const burst of [0.3, 1]) {
+    const l = await open(page, `quality=low&date=2026-12-29&time=22:00&progress=1&burst=${burst}`);
+    const frame = await readFrame(page);
+    const half = frame.height / 2;
+    const r = l.radius * half - 3;
+    let brightest = 0;
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      if (Math.hypot(x, y) < r) brightest = Math.max(brightest, frame.at(Math.round(frame.width / 2 + l.sunX * half + x), Math.round(half + y)).reduce((a, b) => a + b));
+    }
+    expect(brightest).toBeLessThan(40);
+  }
+});
+
+test('con la página abierta, cada noche muestra su propio cielo', async ({ page }) => {
+  await page.clock.setFixedTime('2026-12-30T01:00:00Z');
+  await open(page, 'quality=low');
+  const instant = () => page.evaluate(() => (window as unknown as Api).__eclipse.sky().instant);
+  expect(await instant()).toBe(Date.parse('2026-12-30T01:00:00Z'));
+  await page.clock.setFixedTime('2026-12-31T03:00:00Z');
+  await page.getByRole('switch').click();
+  expect(await instant()).toBe(Date.parse('2026-12-31T03:00:00Z'));
+});
+
+test('un catálogo lento no frena la escena, y las estrellas aparecen al llegar', async ({ page }) => {
+  let release: () => void = () => undefined;
+  const wait = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/stars.*\.bin/, async (route) => { await wait; await route.continue(); });
+  await page.goto('/?test=1&quality=low');
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  await page.getByRole('switch').click();
+  await page.evaluate(() => { (window as unknown as Api).__eclipse.advance(6); });
+  const count = () => page.evaluate(() => (window as unknown as Api).__eclipse.sky().starCount);
+  expect(await count()).toBe(0);
+  release();
+  await expect.poll(count).toBeGreaterThan(2000);
+});
+
 test.describe('sin catálogo', () => {
   test.use({ allowedConsole: { patterns: [/^No se pudo cargar el catálogo/, /status of 404/] } });
+
+  test('una página web en lugar del catálogo no se lee como estrellas', async ({ page }) => {
+    await page.route(/stars.*\.bin/, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>'.padEnd(6000, ' x') }));
+    await open(page, 'quality=low');
+    expect((await page.evaluate(() => (window as unknown as Api).__eclipse.sky())).starCount).toBe(0);
+  });
 
   test('si falta el catálogo, el interruptor funciona y no se inventan estrellas', async ({ page }) => {
     await page.route(/stars.*\.bin/, (route) => route.fulfill({ status: 404, body: '' }));

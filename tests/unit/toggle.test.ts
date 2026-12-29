@@ -126,6 +126,27 @@ test('con movimiento reducido la escena cambia solo cuando está oculta', () => 
   expect(end).toMatchObject({ checked: true, progress: 1, burst: 1, veil: 0 });
 });
 
+describe('movimiento reducido y arrastre', () => {
+  test('la luna sigue al dedo sin ocultar la escena', () => {
+    let s = startDrag(initialState());
+    for (const x of [0.1, 0.3, 0.6]) {
+      s = step(dragTo(s, x), DT, true);
+      expect(s).toMatchObject({ progress: x, veil: 0 });
+    }
+    s = run(s, 1, undefined, true);
+    expect(s).toMatchObject({ progress: 0.6, veil: 0, dragging: true });
+  });
+
+  test('si se activa con chispas en el aire y la luna agarrada, no quedan congeladas', () => {
+    let s = run(toggle(run(toggle(initialState()), 1.3)), 0.1);
+    s = startDrag(s);
+    s = dragTo(s, s.progress - 0.1);
+    const held = s.progress;
+    expect(s.burst).toBeGreaterThan(0);
+    expect(run(s, 2, undefined, true)).toMatchObject({ burst: 0, veil: 0, progress: held });
+  });
+});
+
 describe('hallazgos de la revisión de la etapa 1', () => {
   test('agarrar la luna en viaje y acompañarla no invierte la elección', () => {
     const toDark = run(toggle(initialState()), 0.15);

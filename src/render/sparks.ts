@@ -53,7 +53,7 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
   const sparkSize = seed.y.mul(1).add(0.9);
   const size = mix(sparkSize, starSize, state.star.div(max(state.star.add(state.glow), 1e-4))).mul(u.pixelRatio);
   const center = vec2(u.sunX.add(state.x), state.y);
-  const alpha = min(state.glow.add(state.star.mul(starLight)), 1);
+  const alpha = min(state.glow.add(state.star.mul(starLight).mul(u.skyFade)), 1);
 
   // El cuadrado deja un píxel de margen para suavizar el borde. Las chispas invisibles no ocupan píxeles.
   const half = size.add(1).mul(u.pixel).mul(step(0.002, alpha));
@@ -70,7 +70,7 @@ export function createSparks(u: SceneUniforms, particles: Particles) {
   const vWorld = varying(world);
 
   material.colorNode = Fn(() => {
-    const dot = smoothstep(vSize.add(0.5), vSize.sub(0.5), length(vLocal));
+    const dot = smoothstep(vSize.sub(0.5), vSize.add(0.5), length(vLocal)).oneMinus();
     // La luna pasa por delante.
     const uncovered = smoothstep(u.radius.sub(u.pixel), u.radius.add(u.pixel), length(vWorld.sub(vec2(u.moonX, 0))));
     return vec4(vColor.rgb, vColor.a.mul(dot).mul(uncovered));
