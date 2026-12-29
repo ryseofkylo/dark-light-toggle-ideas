@@ -10,6 +10,12 @@ Experimentos de interfaz, uno por carpeta. Galería: https://ryseofkylo.github.i
 
 Un interruptor claro/oscuro a pantalla completa. [Probarlo](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-eclipse/) · [Código](dark-light-toggle-eclipse/)
 
+### [Flux](flux-energy-fibre-donut/)
+
+[![Fibras luminosas salen de un núcleo oscuro dentro de una esfera de vidrio](flux-energy-fibre-donut/captura.jpg)](https://ryseofkylo.github.io/ui-lab/flux-energy-fibre-donut/)
+
+Un gráfico de dona del consumo eléctrico, hecho con 3.600 fibras de luz. [Probarlo](https://ryseofkylo.github.io/ui-lab/flux-energy-fibre-donut/) · [Código](flux-energy-fibre-donut/)
+
 ## Agregar un experimento
 
 1. Crear una carpeta en la raíz, en minúsculas y con guiones. El nombre queda en la dirección de la página.
