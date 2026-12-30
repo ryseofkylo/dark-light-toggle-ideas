@@ -14,7 +14,8 @@ no pasa la rúbrica completa.** Falta que la persona decida si alcanza.
 | Clic, dedo, Espacio y Enter | VERIFICADO | Playwright, con la página en una subcarpeta |
 | Arrastre: la perilla sigue al dedo y suelta para el lado correcto | VERIFICADO | Playwright con ratón y táctil: antes y después de la mitad, ir y volver, tirones, soltar fuera, perder el foco, cambiar el tamaño y mezclar con clics |
 | Al soltar nada salta | VERIFICADO | Perilla y partículas medidas paso a paso en 8 puntos del recorrido |
-| El cielo queda vacío de noche | VERIFICADO | 0 motas a los 4,5 segundos en 960×720, 390×844 y 1920×1080 |
+| Se puede agarrar la perilla en plena animación | VERIFICADO | Playwright: en la ida, en la vuelta, recién llegada la noche y al final de la vuelta. En la explosión espera |
+| El cielo queda vacío de noche | VERIFICADO | 0 partículas a los 1,27 segundos en 960×720, 390×844 y 1920×1080 |
 | Mantener una tecla cuenta una sola vez | VERIFICADO | Playwright |
 | `aria-checked` coincide con lo que se ve en reposo | VERIFICADO | Cuatro ráfagas de 5 a 12 clics, también en plena animación |
 | No se pone lento | VERIFICADO | 50 idas y vueltas: mismo tiempo por cuadro al principio y al final |
@@ -64,6 +65,10 @@ Diferencias que quedan, de más a menos visible:
 - El sonido arranca apagado, a pedido.
 - El arrastre se agregó a pedido. La referencia solo muestra clics, así que ese movimiento es diseño propio.
 - La explosión no se recorre con el dedo: dura una fracción de segundo y a mano parece una foto trabada.
+- Todo va 1,5 veces más rápido que la referencia, a pedido. El orden y las formas son los mismos. Los segundos de las tablas
+  de arriba y del modo de prueba son los de la referencia.
+- La absorción usa la misma curva con que las partículas salen del sol, dada vuelta.
+- La perilla va a la posición del dedo en cada cuadro, sin suavizado. Antes quedaba hasta 40 píxeles atrás.
 - El agujero absorbe todo el polvo, a pedido. En la referencia el polvo sigue cayendo sin fin. Por eso la noche en reposo y
   el primer cuarto de segundo de la vuelta ya no coinciden con ella. Las tablas de arriba son anteriores a este cambio.
 - El contorno del papel quemado sale de una tabla de medidas. Ajustarlo a ojo no daba la misma forma.

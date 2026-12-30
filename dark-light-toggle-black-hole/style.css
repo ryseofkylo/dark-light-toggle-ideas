@@ -16,6 +16,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 #movimiento[hidden] { display: none; }
 #movimiento:focus-visible { outline: 3px solid #6f87ad; outline-offset: 3px; }
 
+#medidor { position: fixed; top: 8px; left: 8px; padding: 4px 10px; border-radius: 6px; font: 13px/1.5 ui-monospace, monospace; color: #fff; background: #000a; pointer-events: none; }
+
 /* Sin WebGL 2: el mismo interruptor con formas simples. */
 :root[data-motor='ninguno'] #escena { display: none; }
 :root[data-motor='ninguno'] #interruptor { background: #0002; box-shadow: inset 6px 12px 16px #0006; }
