@@ -19,7 +19,9 @@ start index.html
 - Clic, dedo, Espacio o Enter sobre el interruptor.
 - Arrastrar: la animación sigue al dedo, para adelante y para atrás. Al soltar pasada la mitad, el cambio se completa.
   Antes de la mitad, vuelve atrás. Un tirón rápido decide según su dirección. La explosión sale sola al soltar.
-- De noche el agujero se traga todo el polvo. A los 4,5 segundos el cielo queda vacío.
+- La perilla se puede agarrar en plena animación. Solo espera durante la explosión, menos de medio segundo.
+- De noche el agujero se traga todas las partículas, con la salida del sol al revés. A los 1,2 segundos no queda ninguna.
+- Con `?fps=1` aparece un medidor: cuadros por segundo, el cuadro más lento y la resolución del dibujo.
 - Se puede apretar en plena animación. El cambio contrario empieza cuando termina lo principal del que está en curso, y
   siempre se llega al último estado pedido.
 - La tecla **M** enciende o apaga el sonido. Arranca apagado. En un celular, abrí la página con `?sound=1`.
@@ -35,8 +37,8 @@ Con `?test=1` se congela un instante. Ejemplo: `index.html?test=1&ida=0.60`
 
 | Parámetro | Valores |
 |---|---|
-| `ida` | segundos desde el clic, del día a la noche. De 0 a 2 |
-| `vuelta` | segundos desde el clic, de la noche al día. De 0 a 2.35 |
+| `ida` | segundos de la referencia desde el clic, del día a la noche. La página va 1,5 veces más rápido. De 0 a 2 |
+| `vuelta` | igual, de la noche al día. De 0 a 2.35 |
 | `reposo` | `dia` o `noche` |
 
 En ese modo existe `window.__agujero`: `congelar(modo, t)`, `arrastrar(modo, avance)` con avance de 0 a 1, `estado()`, `grabar(modo, segundos)` devuelve el sonido como
@@ -52,7 +54,7 @@ Tres archivos, sin dependencias ni compilación. Todo se dibuja y suena desde ce
   1. **Línea de tiempo**: tablas con cada valor (tamaño, posición, luz) según los segundos desde el clic.
   2. **Estado**: día, ida, noche o vuelta, y qué pasa si se aprieta en el medio.
   3. **Partículas**: granitos del papel, polvo de la noche y chispas. Avanzan a pasos fijos, así dos corridas dan lo mismo.
-  4. **Arrastre**: filma antes el recorrido de las partículas, para poder ir y volver con el dedo.
+  4. **Arrastre**: filma o anota el recorrido de las partículas, para poder ir y volver con el dedo.
   5. **Dibujo**: WebGL 2 directo. El disco del agujero sale de seguir rayos de luz que la gravedad dobla.
   6. **Sonido**: sintetizado con Web Audio.
   7. **Interacción**: ratón, dedo, teclado, tamaño de ventana y pérdida de la placa de video.

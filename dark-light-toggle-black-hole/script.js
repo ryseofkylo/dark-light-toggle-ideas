@@ -13,6 +13,8 @@ const APRETADO = 0.084;
 /** Desde acá un clic pendiente ya puede arrancar el cambio contrario. */
 const PRINCIPAL = { ida: 1.0, vuelta: 1.06 };
 const DURA = { ida: 2.0, vuelta: 2.35 };
+/** Las tablas están en los tiempos de la referencia. La página las recorre más rápido, y el sonido también. */
+const RITMO = 1.5;
 
 const CURVAS = {
   ida: {
@@ -129,12 +131,15 @@ function azar(semilla) {
  * La vuelta llega hasta justo antes de la explosión, que sale sola al soltar.
  */
 const AVANCE = {
-  ida: curva([0, 0, .084, .015, .285, .15, .5, .32, .69, .48, .733, .54, .9, .72, 1.05, .86, 1.35, 1]),
+  ida: curva([0, 0, .084, .015, .285, .15, .5, .32, .69, .48, .733, .54, .9, .7, 1.05, .81, 1.35, .93, 1.75, 1]),
   vuelta: curva([0, 0, .084, .02, .15, .12, .25, .34, .35, .6, .42, .78, .5, 1]),
 };
-const TOPE = { ida: 1.35, vuelta: .5 };
-/** Dónde está la perilla en cada instante de un arrastre. */
-const enMano = (modo, t) => { const p = AVANCE[modo](Math.min(t, TOPE[modo])); return modo === 'ida' ? mezcla(DIA_X, NOCHE_X, p) : mezcla(NOCHE_X, DIA_X, p); };
+const TOPE = { ida: 1.75, vuelta: .5 };
+/** Dónde está la perilla en cada instante de un arrastre que empezó en `via`: avance y posición del momento de agarrar. */
+function enMano(via, modo, t) {
+  const p = AVANCE[modo](Math.min(t, TOPE[modo]));
+  return p <= via.p ? via.x : mezcla(via.x, modo === 'ida' ? NOCHE_X : DIA_X, (p - via.p) / (1 - via.p));
+}
 /** Al revés: qué instante corresponde a un avance. */
 function instante(modo, p) {
   let a = 0, b = TOPE[modo];
@@ -163,14 +168,15 @@ const e = {
   dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1,
   /** Quién mueve el tiempo: nada (corre solo), 'agarrada' (el dedo), 'soltada' (rebobina) o 'filmando'. */
   mano: '',
-  /** Con la perilla agarrada, el instante al que apunta el dedo. */
-  meta: 0,
+  /** Dónde empezó el arrastre que se está filmando. */
+  via: null,
   /** Al soltar, la perilla pasa de donde estaba el dedo a su recorrido normal, sin salto. */
   corr: 0, corr0: 0, corrDura: 1,
 };
 /** Posición horizontal de la perilla en un instante de la ida o de la vuelta. */
 function equis(modo, t) {
-  if (e.mano) return enMano(modo, t);
+  if (e.mano === 'filmando') return enMano(e.via, modo, t);
+  if (e.mano) return xFilmada(pelicula, t);
   const x = modo === 'ida' ? (t < .695 ? C.ida.solX(t) : C.ida.x(t)) : C.vuelta.x(t) + e.dx * Math.exp(-t / 0.07);
   return e.corr ? limitar(x + e.corr * (1 - rampa(0, e.corrDura, t - e.corr0)), NOCHE_X, DIA_X) : x;
 }
@@ -209,7 +215,7 @@ function valores() {
   return v;
 }
 
-function empezar(modo) {
+function empezar(modo, mudo = false) {
   const antes = valores();
   const inflada = e.modo === 'dia' || e.modo === 'noche' ? e.t : 0, salia = salidaPolvo();
   e.modo = modo; e.t = inflada;
@@ -217,16 +223,16 @@ function empezar(modo) {
   const ahora = valores();
   if (modo === 'ida') { e.dsol = antes.solR - ahora.solR; e.dcalor = antes.calor - ahora.calor; e.tIda = inflada; soltarGranitos(); }
   else { e.dx = antes.x - ahora.x; e.dr = antes.r - ahora.r; e.tVuelta = inflada; }
-  soltarPolvo(); pelicula = null;
-  sonido.cambio(modo, inflada);
+  soltarPolvo(); pelicula = enVivo();
+  if (!mudo) sonido.cambio(modo, inflada);
 }
 
 /** Cuánto se ve del polvo de la noche: entra de a poco después de la ida. */
-const salidaPolvo = () => (e.modo === 'ida' ? .12 * rampa(.32, .7, e.t) + .34 * rampa(.74, .88, e.t) + .54 * rampa(1.1, 1.9, e.t) : e.modo === 'vuelta' ? mezcla(e.dpolvo, 1, rampa(0, .3, e.t)) : 1);
+const salidaPolvo = () => (e.modo === 'ida' ? .12 * rampa(.32, .7, e.t) + .34 * rampa(.74, .88, e.t) + .54 * rampa(.95, 1.2, e.t) : e.modo === 'vuelta' ? mezcla(e.dpolvo, 1, rampa(0, .3, e.t)) : 1);
 
 /** Avanza un paso fijo. Con los mismos pasos, la escena queda siempre igual. */
 function paso() {
-  e.reloj += PASO;
+  e.reloj += PASO / RITMO;
   if (e.mano) return llevar();
   e.tVuelta += PASO; e.tIda += PASO;
   if (e.modo === 'dia' || e.modo === 'noche') {
@@ -239,6 +245,7 @@ function paso() {
     else if (e.t >= DURA[e.modo]) { e.modo = destino ? 'noche' : 'dia'; e.t = 0; e.dx = e.dr = e.dsol = e.dcalor = e.corr = 0; }
   }
   moverParticulas();
+  if (pelicula?.viva) anotar();
 }
 
 // ───────────────────────── 3. Partículas ─────────────────────────
@@ -267,7 +274,7 @@ function crearParticulas(desdeCero = false) {
       if (a() < .34) continue;
       const d = Math.hypot(cx - DIA_X, cy - 360);
       if (d < 118) continue;
-      granos.push({ clave: `${i},${j}`, hx: cx, hy: cy, d, fi: Math.atan2(cy - 360, cx - DIA_X), tam: .8 + 1.95 * tam, tono, s, x: cx, y: cy, vx: 0, vy: 0, vivo: granosModo !== 'ausentes', sale: 0, llega: 0, queda: 1, cx: 0, cy: 0, vel: 1, pronto: 1, pronto2: s > .4 });
+      granos.push({ clave: `${i},${j}`, hx: cx, hy: cy, d, fi: Math.atan2(cy - 360, cx - DIA_X), tam: .8 + 1.95 * tam, tono, s, x: cx, y: cy, vx: 0, vy: 0, vivo: granosModo !== 'ausentes', sale: 0, queda: 1, tope: 0, cx: 0, cy: 0, vel: 1, pronto: 1, pronto2: s > .4 });
     }
   }
   // Si cambia el tamaño en pleno vuelo, cada granito sigue su viaje.
@@ -282,7 +289,7 @@ function crearParticulas(desdeCero = false) {
   for (let k = polvo.length; k < cuantos; k++) {
     const oro = a() < .055;
     const r0 = 50 + (radioPolvo - 50) * a(), fi0 = a() * 6.2832;
-    polvo.push({ r0, fi0, r: r0, fi: fi0, viva: e.modo === 'ida' || e.modo === 'vuelta', giro: 0, caida: 0, luz: oro ? .34 + .36 * a() : .06 + .66 * a() ** 4.2, tam: oro ? 1.6 + 1.5 * a() : .5 + .5 * a(), oro, tibio: a(), vel: .8 + .4 * a(), vida: a(), vida0: a(), x: 0, y: 0, vx: 0, vy: 0, corrido: a() });
+    polvo.push({ r0, fi0, r: r0, fi: fi0, viva: e.modo === 'ida' || e.modo === 'vuelta', giro: 0, caida: 0, tope: 0, luz: oro ? .34 + .36 * a() : .06 + .66 * a() ** 4.2, tam: oro ? 1.6 + 1.5 * a() : .5 + .5 * a(), oro, tibio: a(), vel: .8 + .4 * a(), vida: a(), vida0: a(), x: 0, y: 0, vx: 0, vy: 0, corrido: a() });
   }
   estallido = [];
   for (let k = 0; k < 900; k++) {
@@ -296,7 +303,7 @@ function crearParticulas(desdeCero = false) {
     if (a() > .4 + .6 * (.5 + .5 * Math.cos(fi - 1.9))) fi = 1.9 + (a() - .5) * 2.8;
     puas.push({ fi, lejos: .92 + .3 * a() ** 1.7, largo: 18 + 40 * a(), tam: .55 + .5 * a(), luz: .55 + .45 * a(), torcido: (a() - .5) * .1 });
   }
-  pelicula = null;
+  if (!e.mano) pelicula = e.modo === 'ida' || e.modo === 'vuelta' ? enVivo() : null;
 }
 let radioPolvo = 810;
 
@@ -317,7 +324,7 @@ function soltarGranitos() {
     g.vivo = true;
     // Se sueltan de a poco, desde el sol hacia afuera.
     g.sale = .105 + .27 * Math.min(1.15, Math.max(0, g.d - 100) / 600) + .05 * (g.s - .5);
-    g.llega = 0; g.queda = 1;
+    g.queda = 1; g.tope = 0;
     // Ninguna sigue un círculo perfecto: cada una gira alrededor de su propio centro y a su ritmo.
     const a = azar(g.s * 1e9);
     g.cx = (a() - .5) * 230; g.cy = (a() - .5) * 170; g.vel = .6 + .75 * a(); g.pronto = a();
@@ -332,7 +339,7 @@ function soltarPolvo() {
     if (vuelta && p.viva) continue;
     // En la vuelta arrancan como si ya llevaran medio segundo cayendo.
     const cerca = p.r0 - (.25 * (380 * rampa(0, 400, p.r0) + 25) * p.vel + 7 + 1500 / p.r0);
-    Object.assign(p, { viva: true, r: vuelta && cerca > 55 ? cerca : p.r0, fi: p.fi0, vida: vuelta ? -.3 * p.vida0 : 1 });
+    Object.assign(p, { viva: true, tope: 0, r: vuelta && cerca > 55 ? cerca : p.r0, fi: p.fi0, vida: vuelta ? -.3 * p.vida0 : 1 });
   }
 }
 
@@ -341,6 +348,18 @@ function ubicar(p, cx, viaje) {
   const c = Math.cos(p.fi), s = Math.sin(p.fi);
   p.x = cx + p.r * c; p.y = 360 + p.r * s;
   p.vx = -s * p.giro - c * p.caida + viaje; p.vy = c * p.giro - s * p.caida;
+}
+/**
+ * La noche se traga todo con la salida del sol al revés. Al salir, a cada partícula le falta exp(-4,3 u) de su camino.
+ * Dado vuelta, la caída depende de cuánto ya recorrió: arranca suave y llega a unas 4,3 veces la distancia por segundo.
+ */
+const TRAGA = 1.0;
+function tragar(q, r, giro, caida, t, suerte) {
+  const k = rampa(TRAGA, TRAGA + .16, t);
+  if (k <= 0) return [giro, caida];
+  q.tope = Math.max(q.tope, r * (q.tope ? 1.02 : 1.035 + .07 * suerte));
+  const hecho = Math.max(0, 1 - r / q.tope);
+  return [mezcla(giro, Math.max(giro * (1 - hecho), r * (3.2 + 2.2 * suerte) * hecho), k), Math.max(caida, 4.3 * q.tope * hecho * k)];
 }
 /** Velocidad con que el agujero cruza la pantalla. */
 const cruce = (modo, t) => (equis(modo, t) - equis(modo, t - .01)) / .01;
@@ -359,8 +378,8 @@ function moverParticulas() {
       alguno = true;
       const ti = e.tIda;
       if (ti < g.sale) continue;
-      const suelta = 1 - .8 * rampa(1.0, 1.3, ti), junto = Math.min(1, Math.hypot(g.x - v.x, g.y - 360) / 330) * suelta;
-      const dx = g.x - v.x - g.cx * junto * (1 - .7 * rampa(.7, .85, ti)), dy = g.y - 360 - g.cy * junto * (1 - .7 * rampa(.7, .85, ti)), r = Math.hypot(dx, dy) + 1e-3;
+      const suelta = 1 - rampa(.95, 1.2, ti), junto = Math.min(1, Math.hypot(g.x - v.x, g.y - 360) / 330);
+      const dx = g.x - v.x - g.cx * junto * (1 - .7 * rampa(.7, .85, ti)) * suelta, dy = g.y - 360 - g.cy * junto * (1 - .7 * rampa(.7, .85, ti)) * suelta, r = Math.hypot(dx, dy) + 1e-3;
       const arranque = rampa(-.03, .26, ti - g.sale);
       let giro = (780 * Math.exp(-(((r - 230) / 330) ** 2)) + 90) * g.vel;
       let caida = mezcla(230, 520, rampa(.45, .7, ti)) * (r < 250 ? (250 / Math.max(r, 90)) ** .5 : mezcla(1, 250 / r, .6));
@@ -368,26 +387,13 @@ function moverParticulas() {
       const med = rampa(.68, .82, ti);
       giro = mezcla(giro, mezcla(1050, 640, rampa(150, 400, r)) * (.65 + .7 * g.pronto), med);
       caida = mezcla(caida, mezcla(mezcla(560, 860, rampa(.88, 1.0, ti)), mezcla(420, 600, rampa(.88, 1.0, ti)), rampa(110, 330, r)) * (.65 + .7 * g.pronto) * (.9 + .2 * g.tono), med);
-      // La mayoría se apaga enseguida. Un grupo que viene por la izquierda da la vuelta por arriba y cae último.
-      if (ti > .86) {
-        if (!g.llega) {
-          const lado = Math.max(0, Math.cos(Math.atan2(g.y - 360, g.x - NOCHE_X) - 3.2));
-          const cola = lado > .15 && g.y < 470, atras = g.x > v.x + 130 || g.y > 570;
-          g.llega = cola && g.s > .22 ? 1.22 + .78 * g.tono ** .6 * rampa(90, 290, r) : (atras ? .92 : .98) + (atras ? .24 : .36) * g.tono ** 1.2;
-        }
-        if (ti > 1.15) { const lento = mezcla(1, .38 + .6 * g.pronto, rampa(1.15, 1.3, ti)); caida *= lento; giro *= lento; }
-        // Al pasar por delante del disco ya no vuelven a salir por abajo.
-        if (ti > 1.2 && dy > 22 && g.x > NOCHE_X - 40) g.llega = Math.min(g.llega, ti + .05);
-        g.queda = 1 - rampa(g.llega - .09, g.llega, ti);
-        if (g.queda <= 0) g.vivo = false;
-      }
+      [giro, caida] = tragar(g, r, giro, caida, ti, g.pronto);
 
       giro *= arranque; caida *= arranque;
-      const ax = (-dy * giro - dx * caida) / r + arrastre, ay = (dx * giro - dy * caida) / r, k = 1 - Math.exp(-PASO * 17);
+      const ax = (-dy * giro - dx * caida) / r + arrastre, ay = (dx * giro - dy * caida) / r, k = 1 - Math.exp(-PASO * mezcla(17, 60, rampa(1, 1.2, ti)));
       g.vx += (ax - g.vx) * k; g.vy += (ay - g.vy) * k;
       g.x += g.vx * PASO; g.y += g.vy * PASO;
       if (ti > .7 && r < v.r * 1.12) g.vivo = false;
-      if (ti > 1.93) g.vivo = false;
     }
     if (!alguno) granosModo = 'ausentes';
   }
@@ -397,13 +403,10 @@ function moverParticulas() {
   // El polvo cae en espiral. En la vuelta el agujero se lo traga entero.
   if (modo === 'dia' || (modo === 'ida' && t < .3) || (vuelta && t > .62)) return;
   const viaje = modo === 'ida' && t > .7 ? cruce('ida', t) : 0;
-  // Ya de noche cae cada vez más rápido: a los 5 segundos no queda nada.
-  const hambre = modo === 'noche' ? 1 + .6 * rampa(2.5, 4.5, e.tIda) : 1;
   const cx = v.x, prisa = vuelta ? rampa(0, .1, t) : 0, vg = C.vuelta.giro(t), vc = C.vuelta.caida(t), grande = Math.max(1, radioPolvo / 830);
   for (const p of polvo) {
     if (!p.viva) continue;
     let giro = (380 * rampa(0, 400, p.r) + 25) * p.vel, caida = giro * .5 + 14 + 3000 / p.r;
-    if (modo === 'noche') { giro *= hambre; caida *= hambre * grande; }
     if (vuelta) {
       // Lejos gira más rápido que cerca. La caída es casi pareja; en pantallas anchas, lo de afuera viene más rápido.
       giro = mezcla(giro, vg * (.5 + .5 * rampa(110, 270, p.r)) * p.vel, prisa);
@@ -412,6 +415,7 @@ function moverParticulas() {
       const k = 1 + 1.3 * (1 - rampa(.9, 1.8, t)), q = rampa(.7, .82, t) * (1 - rampa(1.0, 1.3, t));
       giro = mezcla(giro * k, 680 * p.vel, q); caida = mezcla(caida * k, 460, q);
     }
+    if (!vuelta) [giro, caida] = tragar(p, p.r, giro, caida, e.tIda, p.vida0);
     p.fi += giro / p.r * PASO; p.r -= caida * PASO;
     p.vida += PASO * (vuelta ? 8 : 4);
     // Lo que llega al agujero no vuelve.
@@ -422,11 +426,29 @@ function moverParticulas() {
 }
 
 // ───────────────────────── 4. Arrastre ─────────────────────────
-// Las partículas solo saben avanzar. Para poder ir y volver con el dedo se filma antes su recorrido, y después se lee
-// el cuadro que corresponda. Se filma con copias, de a poco, mientras el interruptor está quieto.
+// Las partículas solo saben avanzar. Para poder ir y volver con el dedo hace falta una película de su recorrido.
+// En reposo se filma por adelantado, de a poco. En plena animación se va anotando lo que pasa, así se puede agarrar la
+// perilla en cualquier momento: para atrás se lee lo anotado, y para adelante se sigue filmando desde ahí con copias.
 
 let pelicula = null;
-const CADA = 4, DATO_G = 7, DATO_P = 6;
+const CADA = 4;
+const CAMPOS_G = ['x', 'y', 'vx', 'vy', 'queda', 'tope'], CAMPOS_P = ['r', 'fi', 'giro', 'caida', 'vida', 'tope'];
+
+const guardar = (lista, campos, vivo) => {
+  const m = campos.length + 1, c = new Float32Array(lista.length * m);
+  for (let i = 0, o = 0; i < lista.length; i++, o += m) { const q = lista[i]; for (let h = 0; h < m - 1; h++) c[o + h] = q[campos[h]]; c[o + m - 1] = q[vivo] ? 1 : 0; }
+  return c;
+};
+const sacarCuadro = () => ({ t: e.t, x: equis(e.modo, e.t), g: guardar(granos, CAMPOS_G, 'vivo'), p: guardar(polvo, CAMPOS_P, 'viva') });
+/** Los otros relojes, contados desde el de la animación. */
+const relojes = () => ({ dIda: e.tIda - e.t, dVuelta: e.tVuelta - e.t });
+
+/** Película de lo que está pasando ahora mismo. */
+const enVivo = () => ({ modo: e.modo, viva: true, pasos: 0, cuadros: [sacarCuadro()], ...relojes() });
+function anotar() {
+  if (e.modo !== pelicula.modo || e.t > TOPE[e.modo] + PASO) { if (e.modo !== pelicula.modo) pelicula = null; return; }
+  if (++pelicula.pasos % CADA === 0) pelicula.cuadros.push(sacarCuadro());
+}
 
 /** Presta la escena a la película, hace algo y la devuelve como estaba. */
 function prestar(f, hacer) {
@@ -436,37 +458,49 @@ function prestar(f, hacer) {
   f.gm = granosModo; f.e = { ...e };
   granos = g; polvo = p; granosModo = gm; Object.assign(e, antes);
 }
-function filmar(modo) {
-  const f = { modo, limpia: !polvo.some((p) => p.viva), granos: granos.map((g) => ({ ...g })), polvo: polvo.map((p) => ({ ...p })), gm: granosModo, e: { ...e, mano: 'filmando', modo, t: 0, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1 }, cuadrosG: [], cuadrosP: [], paso: 0, total: Math.ceil(TOPE[modo] / PASO / CADA) * CADA };
-  if (modo === 'ida') f.e.tIda = 0; else f.e.tVuelta = 0;
-  prestar(f, () => { soltarPolvo(); if (modo === 'ida') soltarGranitos(); });
+/** Deja la película lista para seguir filmando desde este momento, con copias. */
+function preparar(f, via) {
+  Object.assign(f, { viva: false, pasos: 0, granos: granos.map((g) => ({ ...g })), polvo: polvo.map((p) => ({ ...p })), gm: granosModo, e: { ...e, mano: 'filmando', via } });
   return f;
 }
-function rodar(f, pasos) {
-  if (f.paso > f.total) return;
+/** Película desde el reposo. */
+function filmar(modo) {
+  const f = preparar({ modo, desdeReposo: true, cuadros: [] }, { p: AVANCE[modo](APRETADO), x: modo === 'ida' ? DIA_X : NOCHE_X });
+  Object.assign(f.e, { modo, t: 0, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, corr: 0, [modo === 'ida' ? 'tIda' : 'tVuelta']: 0 });
+  prestar(f, () => { soltarPolvo(); if (modo === 'ida') soltarGranitos(); f.cuadros.push(sacarCuadro()); Object.assign(f, relojes()); });
+  return f;
+}
+/** Filma hasta el instante pedido, o la cantidad de pasos que se le permita. */
+function rodar(f, hasta, pasos = Infinity) {
+  if (!f.e || f.e.t >= Math.min(hasta, TOPE[f.modo])) return;
   prestar(f, () => {
-    for (; pasos > 0 && f.paso <= f.total; pasos--, f.paso++) {
-      if (f.paso) { e.t += PASO; if (f.modo === 'ida') e.tIda += PASO; else e.tVuelta += PASO; moverParticulas(); }
-      if (f.paso % CADA) continue;
-      if (f.modo === 'ida') { const c = new Float32Array(granos.length * DATO_G); granos.forEach((g, i) => c.set([g.x, g.y, g.vx, g.vy, g.queda, g.llega, g.vivo ? 1 : 0], i * DATO_G)); f.cuadrosG.push(c); }
-      // El polvo de la ida todavía no se ve antes de los 0,3 segundos.
-      const c = new Float32Array(polvo.length * DATO_P); polvo.forEach((p, i) => c.set([p.r, p.fi, p.giro, p.caida, p.vida, p.viva ? 1 : 0], i * DATO_P)); f.cuadrosP.push(c);
+    for (; pasos > 0 && e.t < Math.min(hasta, TOPE[f.modo]); pasos--) {
+      e.t += PASO; e.tIda += PASO; e.tVuelta += PASO; moverParticulas();
+      if (++f.pasos % CADA === 0) f.cuadros.push(sacarCuadro());
     }
+    if (f.cuadros.at(-1).t < e.t && e.t >= TOPE[f.modo]) f.cuadros.push(sacarCuadro());
   });
 }
+/** Los dos cuadros que rodean un instante, y cuánto hay que mezclar. */
+function entre(f, t) {
+  const c = f.cuadros; let a = 0, b = c.length - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; if (c[m].t <= t) a = m; else b = m; }
+  return [c[a], c[b], b > a ? limitar((t - c[a].t) / (c[b].t - c[a].t)) : 0];
+}
+const xFilmada = (f, t) => { const [a, b, k] = entre(f, t); return mezcla(a.x, b.x, k); };
 /** Pone las partículas como estaban en un instante de la película. */
 function proyectar(f, t) {
-  const n = limitar(t / PASO / CADA, 0, f.cuadrosP.length - 1), i = Math.min(Math.floor(n), f.cuadrosP.length - 2), k = n - i;
-  const pone = (lista, a, b, campos, vivo) => {
+  rodar(f, t + PASO * CADA);
+  const [a, b, k] = entre(f, t);
+  const poner = (lista, a, b, campos, vivo) => {
     const m = campos.length + 1;
-    lista.forEach((q, j) => {
-      const o = j * m, sigue = b[o + m - 1] === 1 ? k : 0;
-      campos.forEach((c, h) => { q[c] = a[o + h] + (b[o + h] - a[o + h]) * sigue; });
+    for (let j = 0, o = 0; j < lista.length; j++, o += m) {
+      const q = lista[j], sigue = b[o + m - 1] === 1 ? k : 0;
+      for (let h = 0; h < m - 1; h++) q[campos[h]] = a[o + h] + (b[o + h] - a[o + h]) * sigue;
       q[vivo] = a[o + m - 1] === 1;
-    });
+    }
   };
-  if (f.modo === 'ida') pone(granos, f.cuadrosG[i], f.cuadrosG[i + 1], ['x', 'y', 'vx', 'vy', 'queda', 'llega'], 'vivo');
-  pone(polvo, f.cuadrosP[i], f.cuadrosP[i + 1], ['r', 'fi', 'giro', 'caida', 'vida'], 'viva');
+  poner(granos, a.g, b.g, CAMPOS_G, 'vivo'); poner(polvo, a.p, b.p, CAMPOS_P, 'viva');
   const cx = equis(f.modo, t), viaje = f.modo === 'ida' && t > .7 ? cruce('ida', t) : 0;
   for (const p of polvo) ubicar(p, cx, viaje);
 }
@@ -474,50 +508,76 @@ function proyectar(f, t) {
 const enReposo = () => (e.modo === 'dia' || e.modo === 'noche') && e.oscuro === (e.modo === 'noche') && !e.mano;
 /** En reposo, adelanta la película de a pedacitos para que agarrar la perilla no cueste nada. */
 function adelantarPelicula() {
-  if (!enReposo() || e.apretando) return;
-  if (e.modo === 'noche' && polvo.some((p) => p.viva)) return;
-  pelicula ??= filmar(e.modo === 'dia' ? 'ida' : 'vuelta');
-  rodar(pelicula, 16);
-}
-function agarrar() {
-  if (e.mano === 'soltada') { e.mano = 'agarrada'; e.meta = e.t; return; }
+  if (!enReposo()) return;
   const modo = e.modo === 'dia' ? 'ida' : 'vuelta';
-  if (!pelicula || pelicula.modo !== modo || pelicula.limpia === polvo.some((p) => p.viva)) pelicula = filmar(modo);
-  rodar(pelicula, Infinity);
-  // Si se arrepiente de noche con polvo todavía cayendo, ese polvo sigue donde estaba.
-  pelicula.previo = polvo.map(({ r, fi, giro, caida, vida, viva }) => ({ r, fi, giro, caida, vida, viva }));
-  Object.assign(e, { modo, mano: 'agarrada', meta: e.t, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, corr: 0 });
-  if (modo === 'ida') { e.tIda = e.t; soltarGranitos(); } else e.tVuelta = e.t;
+  if (e.modo === 'noche' && polvo.some((p) => p.viva)) return;
+  if (!pelicula?.desdeReposo || pelicula.modo !== modo) pelicula = filmar(modo);
+  rodar(pelicula, Infinity, 24);
 }
+/** Lo que había antes de agarrar, cuando el arrastre empieza sobre el final de una vuelta. */
+let previo = null;
+/** Toma la perilla donde esté. Solo dice que no durante la explosión. `hacia`: -1 si el dedo va hacia la noche. */
+function agarrar(hacia) {
+  if (e.mano === 'soltada') { e.mano = 'agarrada'; return true; }
+  if (e.modo === 'ida' && e.t >= TOPE.ida && e.oscuro) Object.assign(e, { modo: 'noche', t: 0, corr: 0 });
+  if (e.modo === 'dia' || e.modo === 'noche') {
+    if (!enReposo()) return false;
+    const modo = e.modo === 'dia' ? 'ida' : 'vuelta';
+    if (!pelicula?.desdeReposo || pelicula.modo !== modo) pelicula = filmar(modo);
+    previo = null;
+    Object.assign(e, { modo, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, corr: 0 });
+    if (modo === 'ida') soltarGranitos();
+  } else {
+    if (e.modo === 'vuelta' && e.t >= PRINCIPAL.vuelta) {
+      // El sol ya está en su lugar: empieza una ida, y si se arrepiente sigue lo que faltaba de la vuelta.
+      if (hacia > 0) return false;
+      previo = { ...e, gm: granosModo };
+      empezar('ida', true);
+    } else if (e.t > TOPE[e.modo]) return false;
+    else if (!pelicula?.viva) pelicula = enVivo();
+    if (pelicula.cuadros.at(-1).t < e.t) pelicula.cuadros.push(sacarCuadro());
+    preparar(pelicula, { p: AVANCE[e.modo](e.t), x: equis(e.modo, e.t) });
+  }
+  e.mano = 'agarrada'; e.apretando = false; marcarRelojes();
+  sonido.callar();
+  return true;
+}
+function marcarRelojes() { e.tIda = e.t + pelicula.dIda; e.tVuelta = e.t + pelicula.dVuelta; }
 /** Un paso con la perilla en la mano, o volviendo sola a su lugar. */
 function llevar() {
-  if (e.mano === 'agarrada') e.t += (e.meta - e.t) * (1 - Math.exp(-PASO / .03));
-  else {
-    e.rebobina = Math.min(1, e.rebobina + PASO / e.rebobinaDura);
-    e.t = instante(e.modo, e.desde * (1 - rampa(0, 1, e.rebobina)));
-    if (e.rebobina >= 1) return arrepentirse();
-  }
-  if (e.modo === 'ida') e.tIda = e.t; else e.tVuelta = e.t;
+  if (e.mano !== 'soltada') return;
+  e.rebobina = Math.min(1, e.rebobina + PASO / e.rebobinaDura);
+  e.t = instante(e.modo, e.desde * (1 - rampa(0, 1, e.rebobina)));
+  if (e.rebobina >= 1) arrepentirse(); else marcarRelojes();
 }
 function rebobinar() {
   e.desde = AVANCE[e.modo](e.t);
-  Object.assign(e, { mano: 'soltada', rebobina: 0, rebobinaDura: .22 + .4 * e.desde });
+  Object.assign(e, { mano: 'soltada', rebobina: 0, rebobinaDura: .3 + .5 * e.desde });
 }
 /** Vuelve al reposo de antes, como si nadie hubiera tocado. */
 function arrepentirse() {
-  const ida = e.modo === 'ida';
-  polvo.forEach((p, i) => { if (ida) p.viva = false; else Object.assign(p, pelicula.previo[i] ?? { viva: false }); });
-  Object.assign(e, { mano: '', modo: ida ? 'dia' : 'noche', t: 0 });
-  if (ida) { granosModo = 'quietos'; for (const g of granos) Object.assign(g, { x: g.hx, y: g.hy, vivo: true }); } else e.tVuelta = 99;
+  const ida = e.modo === 'ida', f = pelicula;
+  proyectar(f, 0);
+  // El polvo que todavía no se había encendido se apaga; el que venía de antes sigue cayendo.
+  for (const p of polvo) if (ida || p.vida <= .05) p.viva = false;
+  pelicula = null;
+  if (previo) { const { gm, oscuro, ...antes } = previo; Object.assign(e, antes, { mano: '' }); granosModo = gm; }
+  else {
+    Object.assign(e, { mano: '', modo: ida ? 'dia' : 'noche', t: 0, tVuelta: 99, dx: 0, dr: 0, dsol: 0, dcalor: 0, corr: 0 });
+    if (ida) { granosModo = 'quietos'; for (const g of granos) Object.assign(g, { x: g.hx, y: g.hy, vivo: true }); }
+  }
+  previo = null;
   sonido.mano(ida ? 0 : 1);
 }
 /** Suelta el tiempo: la animación sigue sola desde donde estaba el dedo. */
 function completar() {
-  proyectar(pelicula, e.t);
-  const x = enMano(e.modo, e.t);
-  e.mano = '';
+  proyectar(pelicula, e.t); marcarRelojes();
+  const x = equis(e.modo, e.t);
+  e.mano = ''; e.corr = 0; previo = null;
   Object.assign(e, { corr: x - equis(e.modo, e.t), corr0: e.t, corrDura: e.modo === 'ida' ? .4 : Math.max(.06, .6 - e.t) });
-  pelicula = null;
+  // Sigue anotando, por si la vuelven a agarrar.
+  pelicula.cuadros = pelicula.cuadros.filter((c) => c.t < e.t); pelicula.cuadros.push(sacarCuadro());
+  Object.assign(pelicula, { viva: true, desdeReposo: false, pasos: 0, granos: null, polvo: null, e: null });
   sonido.cambio(e.modo, e.t);
 }
 /** Cuánto hay de noche en este momento, de 0 a 1. Lo usa el zumbido. */
@@ -944,11 +1004,15 @@ function iniciarDibujo() {
   return true;
 }
 
+/** Cambia la resolución del dibujo sin tocar nada más. */
+function medirLienzo() {
+  densidad = Math.min(devicePixelRatio || 1, calidad);
+  lienzo.width = Math.max(1, Math.round(innerWidth * densidad)); lienzo.height = Math.max(1, Math.round(innerHeight * densidad));
+}
 function medir() {
   const w = innerWidth, h = innerHeight;
   esc = Math.min(h / 720, w / 760);
-  densidad = Math.min(devicePixelRatio || 1, calidad);
-  lienzo.width = Math.max(1, Math.round(w * densidad)); lienzo.height = Math.max(1, Math.round(h * densidad));
+  medirLienzo();
   vista = { x0: 480 - w / 2 / esc, y0: 360 - h / 2 / esc, x1: 480 + w / 2 / esc, y1: 360 + h / 2 / esc };
   alcance = Math.max(...[[vista.x0, vista.y0], [vista.x1, vista.y0]].map(([x, y]) => Math.hypot(x - DIA_X, y - 360))) + 110;
   forma = { left: (163 - vista.x0) * esc, top: (220 - vista.y0) * esc, width: 634 * esc, height: 280 * esc };
@@ -975,12 +1039,12 @@ function juntarParticulas(v) {
   // Polvo de la noche.
   const hayPolvo = modo === 'noche' || (modo === 'ida' && t > .32) || (vuelta && t < .605);
   if (hayPolvo) {
-    const sale = salidaPolvo(), exp = vuelta ? mezcla(.016, .033, rampa(.08, .5, t)) : mezcla(.023, .0105, modo === 'ida' ? 1 - .3 * rampa(.72, .86, t) * (1 - rampa(1.0, 1.4, t)) : 1);
+    const sale = salidaPolvo(), exp = vuelta ? mezcla(.016, .033, rampa(.08, .5, t)) : mezcla(.023, .0105, modo === 'ida' ? 1 - .3 * rampa(.72, .86, t) * (1 - rampa(1.0, 1.4, t)) - .6 * rampa(1.0, 1.25, t) : .4);
     const apuro = vuelta ? rampa(.04, .24, t) : 0, borde = vuelta ? 1 - rampa(.535, .575, t) : 1;
     for (const p of polvo) {
       if (!p.viva || p.vida <= 0) continue;
       if (vuelta && p.r < v.r * 1.3) continue;
-      const cerca = vuelta ? mezcla(rampa(60, 330, p.r), 1, rampa(.12, .32, t)) : Math.max(rampa(60, 330, p.r), modo === 'noche' ? .5 * rampa(2, 3, e.tIda) : 0);
+      const cerca = vuelta ? mezcla(rampa(60, 330, p.r), 1, rampa(.12, .32, t)) : Math.max(rampa(60, 330, p.r), .7 * rampa(1, 1.2, e.tIda));
       const nace = Math.min(1, p.vida), k = p.luz * (vuelta ? 1 + .1 * Math.exp(-(((t - .08) / .07) ** 2)) : 1) * nace * sale * borde * (.12 + .78 * cerca) * mezcla(1, (.4 + .75 * Math.exp(-((p.r / 330) ** 2))) * (.8 + .25 * Math.cos(p.fi + 2.5) * p.tibio), apuro) * mezcla(1, p.oro ? 1.2 : mezcla(1.6, 2.1, rampa(.42, .5, t)), apuro);
       const [r, g, b] = p.oro ? [1, .72, .36] : [mezcla(.78, 1, apuro), mezcla(.68, .85 - .14 * p.tibio, apuro), mezcla(.58, .58 - .22 * p.tibio, apuro)];
       // En reposo cada mota apunta un poco para su lado, y las doradas son manchas redondas.
@@ -1110,36 +1174,39 @@ const sonido = (() => {
     noche = zumbido();
   }
 
+  /** Las notas de un cambio están escritas en los tiempos de la referencia; esto las aprieta al ritmo de la página. */
+  const K = 1 / RITMO;
+  let compas = 1;
   const db = (v) => 10 ** (v / 20);
   /** Volumen por puntos [tiempo, decibeles], con subidas y bajadas parejas al oído. */
   function volumen(param, t0, puntos) {
     param.setValueAtTime(0, Math.max(0, t0));
     let primero = true;
     for (const [t, v] of puntos) {
-      const cuando = Math.max(t0 + t, ctx.currentTime);
+      const cuando = Math.max(t0 + t * compas, ctx.currentTime);
       if (primero) param.setValueAtTime(db(v), cuando); else param.exponentialRampToValueAtTime(db(v), cuando);
       primero = false;
     }
   }
   function tono(destino, t0, dura, frecuencias, puntos, tipo = 'sine') {
     // Al soltar un arrastre, lo que ya pasó queda antes de ahora.
-    if (t0 + dura <= ctx.currentTime) return null;
-    const ya = (t) => Math.max(0, t0 + t);
+    if (t0 + dura * compas <= ctx.currentTime) return null;
+    const ya = (t) => Math.max(0, t0 + t * compas);
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = tipo;
     frecuencias.forEach(([t, f], i) => (i ? o.frequency.exponentialRampToValueAtTime(f, ya(t)) : o.frequency.setValueAtTime(f, ya(t))));
     volumen(g.gain, t0, puntos);
-    o.connect(g).connect(destino); o.start(ya(0)); o.stop(t0 + dura);
+    o.connect(g).connect(destino); o.start(ya(0)); o.stop(t0 + dura * compas);
     return o;
   }
   function soplo(destino, t0, dura, frecuencias, q, puntos, tipo = 'bandpass') {
-    if (t0 + dura <= ctx.currentTime) return;
-    const ya = (t) => Math.max(0, t0 + t);
+    if (t0 + dura * compas <= ctx.currentTime) return;
+    const ya = (t) => Math.max(0, t0 + t * compas);
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = ruido; s.loop = true; f.type = tipo; f.Q.value = q;
     frecuencias.forEach(([t, v], i) => (i ? f.frequency.exponentialRampToValueAtTime(v, ya(t)) : f.frequency.setValueAtTime(v, ya(t))));
     volumen(g.gain, t0, puntos);
-    s.connect(f).connect(g).connect(destino); s.start(ya(0), (ya(0) * 1.7) % 3); s.stop(t0 + dura);
+    s.connect(f).connect(g).connect(destino); s.start(ya(0), (ya(0) * 1.7) % 3); s.stop(t0 + dura * compas);
   }
 
   /** Noche: cuatro notas graves que respiran cada una a su ritmo, y un soplo que va y viene. */
@@ -1173,45 +1240,50 @@ const sonido = (() => {
 
   function ida(t0) {
     noche.gain.cancelScheduledValues(ctx.currentTime);
-    noche.gain.setTargetAtTime(1, Math.max(ctx.currentTime, t0 + .75), .25);
+    noche.gain.setTargetAtTime(1, Math.max(ctx.currentTime, t0 + .75 * K), .25 * K);
     // La estrella cae: el tono baja mientras el volumen sube.
     tono(escena, t0, 1.5, [[0, 420], [.13, 400], [.65, 100], [1.25, 45]], [[0, -70], [.1, -30], [.3, -21], [.5, -15], [.68, -13], [.8, -17], [1.25, -35], [1.45, -75]]);
     soplo(escena, t0, 2, [[0, 5000], [.3, 2600], [.6, 1000], [.9, 330], [1.9, 200]], .8, [[0, -75], [.12, -48], [.4, -30], [.69, -20], [.95, -25], [1.25, -44], [1.9, -72]]);
     // Nace el agujero.
-    tono(escena, t0 + .69, 1.1, [[0, 105], [.12, 80], [.6, 52]], [[0, -50], [.018, -7], [.12, -10], [.45, -23], [1.05, -70]]);
-    soplo(escena, t0 + .69, .5, [[0, 900], [.4, 180]], .5, [[0, -50], [.012, -20], [.1, -28], [.45, -65]], 'lowpass');
+    tono(escena, t0 + .69 * K, 1.1, [[0, 105], [.12, 80], [.6, 52]], [[0, -50], [.018, -7], [.12, -10], [.45, -23], [1.05, -70]]);
+    soplo(escena, t0 + .69 * K, .5, [[0, 900], [.4, 180]], .5, [[0, -50], [.012, -20], [.1, -28], [.45, -65]], 'lowpass');
   }
 
   function vuelta(t0) {
     noche.gain.cancelScheduledValues(ctx.currentTime);
-    noche.gain.setTargetAtTime(0, Math.max(ctx.currentTime, t0 + .1), .16);
+    noche.gain.setTargetAtTime(0, Math.max(ctx.currentTime, t0 + .1 * K), .16 * K);
     // El zumbido se estira hacia el agudo, cada vez más rápido.
     [[43.65, 105, -19], [65.4, 175, -23], [98, 350, -28], [130.8, 700, -31]].forEach(([a, b, v]) =>
-      tono(escena, t0 + .08, .56, [[0, a], [.25, a * (b / a) ** .22], [.5, b]], [[0, v - 3], [.3, v], [.48, v + 5], [.53, -70]]));
-    soplo(escena, t0 + .08, .56, [[0, 1800], [.3, 3200], [.5, 5200]], .7, [[0, -60], [.3, -35], [.49, -20], [.53, -60]]);
+      tono(escena, t0 + .08 * K, .56, [[0, a], [.25, a * (b / a) ** .22], [.5, b]], [[0, v - 3], [.3, v], [.48, v + 5], [.53, -70]]));
+    soplo(escena, t0 + .08 * K, .56, [[0, 1800], [.3, 3200], [.5, 5200]], .7, [[0, -60], [.3, -35], [.49, -20], [.53, -60]]);
     // Explosión.
-    const x = t0 + .58;
+    const x = t0 + .58 * K;
     soplo(escena, x, 1.6, [[0, 9000], [.15, 3600], [.6, 900], [1.4, 300]], .3, [[0, -40], [.01, -6], [.08, -9], [.35, -20], [.8, -36], [1.5, -75]], 'lowpass');
     tono(escena, x, 1.1, [[0, 145], [.12, 90], [.42, 43]], [[0, -40], [.01, -5], [.15, -7], [.5, -18], [1.05, -60]]);
     // Queda un acorde, seis campanas y un polvo de notas agudas.
-    [130.8, 196, 261.6, 329.6].forEach((f, i) => tono(escena, x + .08 * i, 3.2, [[0, f]], [[0, -70], [.25, -30 - i], [1.4, -31 - i], [2.4, -45], [3.1, -78]]));
+    [130.8, 196, 261.6, 329.6].forEach((f, i) => tono(escena, x + .08 * i * K, 3.2, [[0, f]], [[0, -70], [.25, -30 - i], [1.4, -31 - i], [2.4, -45], [3.1, -78]]));
     [523.25, 659.3, 784, 987.8, 1174.7, 1568].forEach((f, i) => {
-      tono(escena, x + .12 + .073 * i, 2.2, [[0, f]], [[0, -65], [.006, -30], [2.1, -66]]);
-      tono(escena, x + .12 + .073 * i, .5, [[0, f * 2.76]], [[0, -70], [.004, -43], [.45, -75]]);
+      tono(escena, x + (.12 + .073 * i) * K, 2.2, [[0, f]], [[0, -65], [.006, -30], [2.1, -66]]);
+      tono(escena, x + (.12 + .073 * i) * K, .5, [[0, f * 2.76]], [[0, -70], [.004, -43], [.45, -75]]);
     });
     const a = azar(31);
-    for (let i = 0; i < 12; i++) tono(escena, x + .7 + 1.3 * a(), .3, [[0, 3000 + 2000 * a()]], [[0, -75], [.004, -45 - 5 * a()], [.26, -78]]);
+    for (let i = 0; i < 12; i++) tono(escena, x + (.7 + 1.3 * a()) * K, .3, [[0, 3000 + 2000 * a()]], [[0, -75], [.004, -45 - 5 * a()], [.26, -78]]);
   }
+
+  /** Toca la ida o la vuelta apretadas al ritmo de la página. */
+  const tocar = (modo, t0) => { compas = K; (modo === 'ida' ? ida : vuelta)(t0); compas = 1; };
 
   const sonando = () => prendido && ctx && ctx.state === 'running';
   function cambio(modo, desde) {
     if (!sonando()) { if (noche) { noche.gain.cancelScheduledValues(0); noche.gain.value = modo === 'ida' ? 1 : 0; } return; }
     nuevaEscena();
     // El destello y el trueno caen con la imagen aunque el botón se haya soltado tarde o temprano.
-    const t0 = ctx.currentTime - desde + .005;
-    (modo === 'ida' ? ida : vuelta)(t0);
+    const t0 = ctx.currentTime - desde * K + .005;
+    tocar(modo, t0);
   }
 
+  /** Al agarrar la perilla en plena animación se corta lo que estaba sonando. */
+  function callar() { if (escena && ctx) escena.gain.setTargetAtTime(0, ctx.currentTime, .05); }
   /** Mientras se arrastra, el zumbido de la noche acompaña la posición. */
   function mano(cuanto) {
     if (!noche) return;
@@ -1243,12 +1315,12 @@ const sonido = (() => {
     const fuera = new OfflineAudioContext(2, 48000 * dura, 48000);
     crear(fuera); salida.gain.value = 1; prendido = true; escena = fuera.createGain(); escena.connect(salida);
     noche.gain.setValueAtTime(modo === 'ida' ? 0 : 1, 0);
-    (modo === 'ida' ? ida : vuelta)(.1);
+    tocar(modo, .1);
     const b = await fuera.startRendering();
     [ctx, salida, noche, escena, ruido, prendido] = guardado;
     return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))];
   }
-  return { cambio, mano, golpe, alternar, grabar, get prendido() { return prendido; } };
+  return { cambio, mano, callar, golpe, alternar, grabar, get prendido() { return prendido; } };
 })();
 
 // ───────────────────────── 7. Interacción y reloj ─────────────────────────
@@ -1277,7 +1349,7 @@ function congelar(modo, t = 0) {
 /** Deja la escena quieta con la perilla en un punto del arrastre, de 0 a 1. */
 function arrastrar(modo, p) {
   congelar(modo === 'ida' ? 'dia' : 'noche');
-  agarrar(); e.t = e.meta = instante(modo, p); if (modo === 'ida') e.tIda = e.t; else e.tVuelta = e.t;
+  agarrar(0); e.t = instante(modo, p); marcarRelojes();
   proyectar(pelicula, e.t); dibujar();
 }
 
@@ -1356,28 +1428,32 @@ boton.addEventListener('keyup', soltar);
 // Arrastre: a partir de 4 píxeles deja de ser un clic y la perilla sigue al dedo.
 let gesto = null, comerClic = false;
 const dedoX = (ev) => ev.clientX / esc;
-/** Avance hacia el otro lado que corresponde a donde está el dedo. */
-const avanceDedo = () => limitar(gesto.p0 + (gesto.x - gesto.x0) * (e.modo === 'ida' ? -1 : 1) / (DIA_X - NOCHE_X));
+/** Qué avance corresponde a donde está el dedo. La perilla recorre lo que le falta para cada lado desde donde la agarraron. */
+function avanceDedo() {
+  const { p0, xp, x0, x } = gesto, ida = e.modo === 'ida', d = (x - x0) * (ida ? -1 : 1), ancho = DIA_X - NOCHE_X;
+  const falta = Math.abs((ida ? NOCHE_X : DIA_X) - xp), hecho = Math.abs((ida ? DIA_X : NOCHE_X) - xp);
+  // Si la perilla casi no se movió pero la animación va avanzada, hace falta un poco más de dedo para rebobinar.
+  return d >= 0 ? p0 + (1 - p0) * limitar(d / Math.max(falta, ancho * (1 - p0) * .6, 1)) : p0 * (1 - limitar(-d / Math.max(hecho, ancho * p0 * .6, 1)));
+}
 function seguirDedo() {
   if (!gesto?.mueve || reducido) return;
   if (!gesto.tiene) {
-    // En plena animación espera a que termine, y desde ahí la sigue.
-    if (!enReposo() && e.mano !== 'soltada') return;
-    agarrar();
-    Object.assign(gesto, { tiene: true, x0: gesto.quieta ? gesto.inicio : gesto.x, p0: AVANCE[e.modo](e.t) });
+    if (!agarrar(gesto.x - (gesto.espera ? gesto.xEspera : gesto.inicio))) { if (!gesto.espera) Object.assign(gesto, { espera: true, xEspera: gesto.x }); return; }
+    Object.assign(gesto, { tiene: true, x0: gesto.espera ? gesto.x : gesto.inicio, p0: Math.max(AVANCE[e.modo](e.t), pelicula.e?.via.p ?? 0), xp: equis(e.modo, e.t) });
   }
-  if (e.mano === 'agarrada') e.meta = instante(e.modo, avanceDedo());
+  // Sin suavizado: la escena va al instante exacto que marca el dedo.
+  if (e.mano === 'agarrada') { e.t = instante(e.modo, avanceDedo()); marcarRelojes(); }
 }
 function terminarGesto(cancelado, ahora = 0) {
   const g = gesto; if (!g) return;
   if (!g.mueve) { gesto = null; return; }
   comerClic = true;
   // Velocidad de los últimos 80 milésimos, en píxeles de la escena por segundo. Negativa: hacia la noche.
-  const v0 = g.rastro.find((m) => ahora - m.t < 80) ?? g.rastro.at(-1), dt = (g.rastro.at(-1).t - v0.t) / 1000;
-  const vel = dt > .008 && ahora - g.rastro.at(-1).t < 60 ? (g.x - v0.x) / dt : 0, tiron = Math.abs(vel) > 450;
+  const cerca = g.rastro.findIndex((m) => ahora - m.t < 80), v0 = g.rastro.at(cerca < 0 || cerca === g.rastro.length - 1 ? -2 : cerca) ?? g.rastro[0], dt = (g.rastro.at(-1).t - v0.t) / 1000;
+  const vel = dt > .008 && ahora - g.rastro.at(-1).t < 60 ? (g.x - v0.x) / dt : 0, tiron = Math.abs(vel) > 400;
   if (g.tiene && e.mano === 'agarrada') {
     const haciaAlla = e.modo === 'ida' ? vel < 0 : vel > 0;
-    if (!cancelado && (tiron ? haciaAlla : avanceDedo() > .5)) { elegir(e.modo === 'ida'); completar(); } else rebobinar();
+    if (!cancelado && (tiron ? haciaAlla : avanceDedo() > .5)) { elegir(e.modo === 'ida'); completar(); } else { elegir(e.modo !== 'ida'); rebobinar(); }
   } else if (!cancelado) {
     // Sin escena que mover, o con otra animación en curso: decide hacia dónde fue el dedo.
     const total = g.x - g.inicio, hacia = tiron ? vel < 0 : total < 0;
@@ -1389,7 +1465,7 @@ boton.addEventListener('pointerdown', (ev) => {
   if (ev.button !== 0 || !ev.isPrimary) return;
   comerClic = false;
   const x = dedoX(ev);
-  gesto = { id: ev.pointerId, inicio: x, x, cliente: ev.clientX, quieta: enReposo(), mueve: false, tiene: false, rastro: [{ t: ev.timeStamp, x }] };
+  gesto = { id: ev.pointerId, inicio: x, x, cliente: ev.clientX, espera: false, mueve: false, tiene: false, rastro: [{ t: ev.timeStamp, x }] };
   try { boton.setPointerCapture(ev.pointerId); } catch { /* el dedo ya se levantó */ }
 });
 boton.addEventListener('pointermove', (ev) => {
@@ -1408,16 +1484,19 @@ boton.addEventListener('pointercancel', () => terminarGesto(true));
 addEventListener('blur', () => terminarGesto(true));
 /** Cambió el tamaño con la perilla en la mano: película nueva, y el dedo sigue desde donde está. */
 function refilmar() {
-  const { t, mano, modo } = e;
-  Object.assign(e, { mano: '', modo: modo === 'ida' ? 'dia' : 'noche', t: 0 });
-  if (modo === 'ida') { granosModo = 'quietos'; for (const g of granos) Object.assign(g, { x: g.hx, y: g.hy, vivo: true }); }
-  for (const p of polvo) p.viva = false;
-  agarrar();
-  Object.assign(e, { t, mano, meta: t });
-  if (gesto?.tiene) Object.assign(gesto, { x: gesto.ultimo / esc, x0: gesto.ultimo / esc, rastro: [{ t: gesto.rastro.at(-1).t, x: gesto.ultimo / esc }], p0: AVANCE[modo](t) });
-  proyectar(pelicula, t);
+  const { t, modo, mano } = e, x = equis(modo, t);
+  if (pelicula.desdeReposo) {
+    Object.assign(e, { mano: '', modo: modo === 'ida' ? 'dia' : 'noche', oscuro: modo !== 'ida', t: 0 });
+    if (modo === 'ida') { granosModo = 'quietos'; for (const g of granos) Object.assign(g, { x: g.hx, y: g.hy, vivo: true }); }
+    for (const p of polvo) p.viva = false;
+    pelicula = null; agarrar(0); e.t = t; e.mano = mano; marcarRelojes(); proyectar(pelicula, t);
+  } else {
+    // Lo anotado antes ya no sirve: se sigue desde este momento.
+    const via = { p: AVANCE[modo](t), x };
+    pelicula = { modo, cuadros: [sacarCuadro()], ...relojes() }; preparar(pelicula, via);
+  }
+  if (gesto?.tiene) Object.assign(gesto, { x: gesto.ultimo / esc, x0: gesto.ultimo / esc, rastro: [{ t: gesto.rastro.at(-1).t, x: gesto.ultimo / esc }], p0: AVANCE[modo](t), xp: x });
 }
-boton.addEventListener('contextmenu', (ev) => ev.preventDefault());
 addEventListener('keydown', (ev) => {
   if (ev.key.toLowerCase() === 'm' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) sonido.alternar();
 });
@@ -1432,25 +1511,47 @@ arrancarDibujo(); cuidarLienzo(); mostrarMovimiento();
 medir(); elegir(false);
 if (reducido) saltar();
 
-let ultimo = performance.now(), sobra = 0, cuadros = 0, tiempo = 0, fpsAntes = 0, vigilar = !PRUEBA;
-/** Baja la resolución si no llega a 50 cuadros por segundo. Espera al reposo, y si no sirve, la devuelve. */
+let ultimo = performance.now(), sobra = 0, cuadros = 0, tiempo = 0, fpsAntes = 0, vigilar = !PRUEBA, midiendo = '';
+/**
+ * Baja la resolución si no llega a 50 cuadros por segundo. En reposo prueba, y si no sirve la devuelve. Con la perilla en
+ * la mano decide en medio segundo, porque ahí es donde más se nota.
+ */
 function vigilarCalidad(ms) {
   if (!vigilar || ms > 250) return;
+  const que = e.mano === 'agarrada' ? 'mano' : e.modo === 'dia' || e.modo === 'noche' ? 'reposo' : '';
+  if (que !== midiendo) { midiendo = que; cuadros = tiempo = 0; if (que !== 'reposo') fpsAntes = 0; }
+  if (!que) return;
   cuadros++; tiempo += ms;
-  if (tiempo < 2000 || (e.modo !== 'dia' && e.modo !== 'noche')) return;
+  if (tiempo < (que === 'mano' ? 500 : 2000)) return;
   const fps = cuadros * 1000 / tiempo; cuadros = tiempo = 0;
-  if (fpsAntes && fps < fpsAntes * 1.1) { calidad = densidad / .75; vigilar = false; medir(); return; }
+  if (fpsAntes && fps < fpsAntes * 1.1) { calidad = densidad / .75; vigilar = false; medirLienzo(); return; }
   if (fps >= 50) { fpsAntes = 0; return; }
-  if (densidad <= .6) { vigilar = false; return; }
-  fpsAntes = fps; calidad = densidad * .75; medir();
+  if (densidad <= .6) { vigilar = que === 'mano'; return; }
+  if (que === 'reposo') fpsAntes = fps;
+  calidad = densidad * .75; medirLienzo();
 }
+
+/** Con `?fps=1`, un cartelito con los cuadros por segundo, el cuadro más lento y la resolución. */
+let medidor = null, mCuadros = 0, mTiempo = 0, mPeor = 0;
+if (consulta.get('fps') === '1') {
+  medidor = document.createElement('output'); medidor.id = 'medidor'; medidor.setAttribute('aria-hidden', 'true'); medidor.textContent = 'midiendo…';
+  document.body.append(medidor);
+}
+function medirCuadro(ms) {
+  mCuadros++; mTiempo += ms; mPeor = Math.max(mPeor, ms);
+  if (mTiempo < 500) return;
+  medidor.textContent = `${Math.round(mCuadros * 1000 / mTiempo)} fps · peor cuadro ${Math.round(mPeor)} ms · resolución ${Math.round(densidad / (devicePixelRatio || 1) * 100)} %`;
+  mCuadros = mTiempo = mPeor = 0;
+}
+
 function cuadro(ahora) {
   requestAnimationFrame(cuadro);
   const ms = Math.max(0, ahora - ultimo); ultimo = ahora;
+  if (medidor) medirCuadro(ms);
   if (reducido) return;
-  for (sobra += Math.min(.1, ms / 1000); sobra >= PASO; sobra -= PASO) paso();
-  if (gesto && !gesto.tiene) seguirDedo();
-  if (e.mano) { proyectar(pelicula, e.t); sonido.mano(nochedad()); } else adelantarPelicula();
+  for (sobra += Math.min(.1, ms / 1000) * RITMO; sobra >= PASO; sobra -= PASO) paso();
+  seguirDedo();
+  if (e.mano) { proyectar(pelicula, e.t); rodar(pelicula, Infinity, 24); sonido.mano(nochedad()); } else adelantarPelicula();
   dibujar(); vigilarCalidad(ms);
 }
 if (PRUEBA) window.__agujero = { congelar, estado: () => ({ ...e, x: valores().x || DIA_X, motas: polvo.filter((p) => p.viva).length }), arrastrar, grabar: sonido.grabar, perder: () => gl.getExtension('WEBGL_lose_context').loseContext() };
