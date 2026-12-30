@@ -16,6 +16,12 @@ Un interruptor claro/oscuro a pantalla completa. [Probarlo](https://ryseofkylo.g
 
 Un gráfico de dona del consumo eléctrico, hecho con 3.600 fibras de luz. [Probarlo](https://ryseofkylo.github.io/ui-lab/flux-energy-fibre-donut/) · [Código](flux-energy-fibre-donut/)
 
+### [Agujero negro](dark-light-toggle-black-hole/)
+
+[![Un agujero negro se abre en un papel que se quema sobre el cielo de noche](dark-light-toggle-black-hole/captura.jpg)](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-black-hole/)
+
+Un interruptor claro/oscuro entre un sol y un agujero negro. [Probarlo](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-black-hole/) · [Código](dark-light-toggle-black-hole/)
+
 ## Agregar un experimento
 
 1. Crear una carpeta en la raíz, en minúsculas y con guiones. El nombre queda en la dirección de la página.
