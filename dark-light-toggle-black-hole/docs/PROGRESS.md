@@ -57,7 +57,7 @@ Diferencias que quedan, de más a menos visible:
 3. **Vuelta +0,63**: el núcleo blanco es más chico y la bola se ve más nítida.
 4. **Vuelta +0,78 y +0,95**: el borde quemado es más marrón. El sol tiene menos grano y faltan chispas gruesas abajo a la izquierda.
 5. **Ida +0,43**: la llama es más fina, sin el bulto grande de arriba a la izquierda.
-6. **Ida +1,10 a +1,75**: las chispas brillantes forman un arco más ordenado y caen menos sobre el disco.
+6. **Ida +0,90 a +1,75**: la referencia tiene chispas blancas. Acá hay un remolino dorado, a pedido.
 
 ## Decisiones
 
@@ -67,6 +67,8 @@ Diferencias que quedan, de más a menos visible:
 - La explosión no se recorre con el dedo: dura una fracción de segundo y a mano parece una foto trabada.
 - Todo va 1,5 veces más rápido que la referencia, a pedido. El orden y las formas son los mismos. Los segundos de las tablas
   de arriba y del modo de prueba son los de la referencia.
+- Los dos cambios terminan en el mismo remolino dorado. En la ida, los granitos del papel se apagan mientras se enciende el
+  polvo de la noche. Antes brillaban los granitos, que llegaban al agujero amontonados de dos lados.
 - La absorción usa la misma curva con que las partículas salen del sol, dada vuelta.
 - La perilla va a la posición del dedo en cada cuadro, sin suavizado. Antes quedaba hasta 40 píxeles atrás.
 - El agujero absorbe todo el polvo, a pedido. En la referencia el polvo sigue cayendo sin fin. Por eso la noche en reposo y
