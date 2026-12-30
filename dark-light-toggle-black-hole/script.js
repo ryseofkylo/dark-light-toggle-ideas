@@ -165,7 +165,7 @@ const e = {
   /** Segundos desde el último comienzo de ida: las chispas siguen cayendo aunque ya haya empezado la vuelta. */
   tIda: 99,
   /** Diferencias al encadenar cambios. Se apagan solas para que no haya saltos. */
-  dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1,
+  dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, dorado: 0,
   /** Quién mueve el tiempo: nada (corre solo), 'agarrada' (el dedo), 'soltada' (rebobina) o 'filmando'. */
   mano: '',
   /** Dónde empezó el arrastre que se está filmando. */
@@ -217,9 +217,9 @@ function valores() {
 
 function empezar(modo, mudo = false) {
   const antes = valores();
-  const inflada = e.modo === 'dia' || e.modo === 'noche' ? e.t : 0, salia = salidaPolvo();
+  const inflada = e.modo === 'dia' || e.modo === 'noche' ? e.t : 0, salia = salidaPolvo(), dorado = remolino();
   e.modo = modo; e.t = inflada;
-  e.dx = e.dr = e.dsol = e.dcalor = e.corr = 0; e.dbrillo = antes.brillo; e.dpolvo = salia;
+  e.dx = e.dr = e.dsol = e.dcalor = e.corr = 0; e.dbrillo = antes.brillo; e.dpolvo = salia; e.dorado = dorado;
   const ahora = valores();
   if (modo === 'ida') { e.dsol = antes.solR - ahora.solR; e.dcalor = antes.calor - ahora.calor; e.tIda = inflada; soltarGranitos(); }
   else { e.dx = antes.x - ahora.x; e.dr = antes.r - ahora.r; e.tVuelta = inflada; }
@@ -229,6 +229,9 @@ function empezar(modo, mudo = false) {
 
 /** Cuánto se ve del polvo de la noche: entra de a poco después de la ida. */
 const salidaPolvo = () => (e.modo === 'ida' ? .12 * rampa(.32, .7, e.t) + .34 * rampa(.74, .88, e.t) + .54 * rampa(.95, 1.2, e.t) : e.modo === 'vuelta' ? mezcla(e.dpolvo, 1, rampa(0, .3, e.t)) : 1);
+
+/** Cuánto se encendió el remolino dorado de la ida. Si en medio empieza una vuelta, se apaga de a poco. */
+const remolino = () => (e.modo === 'ida' ? rampa(.78, 1.0, e.t) : e.modo === 'noche' ? 1 : e.modo === 'vuelta' ? e.dorado * (1 - rampa(0, .24, e.t)) : 0);
 
 /** Avanza un paso fijo. Con los mismos pasos, la escena queda siempre igual. */
 function paso() {
@@ -274,7 +277,7 @@ function crearParticulas(desdeCero = false) {
       if (a() < .34) continue;
       const d = Math.hypot(cx - DIA_X, cy - 360);
       if (d < 118) continue;
-      granos.push({ clave: `${i},${j}`, hx: cx, hy: cy, d, fi: Math.atan2(cy - 360, cx - DIA_X), tam: .8 + 1.95 * tam, tono, s, x: cx, y: cy, vx: 0, vy: 0, vivo: granosModo !== 'ausentes', sale: 0, queda: 1, tope: 0, cx: 0, cy: 0, vel: 1, pronto: 1, pronto2: s > .4 });
+      granos.push({ clave: `${i},${j}`, hx: cx, hy: cy, d, fi: Math.atan2(cy - 360, cx - DIA_X), tam: .8 + 1.95 * tam, tono, s, x: cx, y: cy, vx: 0, vy: 0, vivo: granosModo !== 'ausentes', sale: 0, cx: 0, cy: 0, vel: 1, pronto: 1, pronto2: s > .4 });
     }
   }
   // Si cambia el tamaño en pleno vuelo, cada granito sigue su viaje.
@@ -324,7 +327,6 @@ function soltarGranitos() {
     g.vivo = true;
     // Se sueltan de a poco, desde el sol hacia afuera.
     g.sale = .105 + .27 * Math.min(1.15, Math.max(0, g.d - 100) / 600) + .05 * (g.s - .5);
-    g.queda = 1; g.tope = 0;
     // Ninguna sigue un círculo perfecto: cada una gira alrededor de su propio centro y a su ritmo.
     const a = azar(g.s * 1e9);
     g.cx = (a() - .5) * 230; g.cy = (a() - .5) * 170; g.vel = .6 + .75 * a(); g.pronto = a();
@@ -387,13 +389,12 @@ function moverParticulas() {
       const med = rampa(.68, .82, ti);
       giro = mezcla(giro, mezcla(1050, 640, rampa(150, 400, r)) * (.65 + .7 * g.pronto), med);
       caida = mezcla(caida, mezcla(mezcla(560, 860, rampa(.88, 1.0, ti)), mezcla(420, 600, rampa(.88, 1.0, ti)), rampa(110, 330, r)) * (.65 + .7 * g.pronto) * (.9 + .2 * g.tono), med);
-      [giro, caida] = tragar(g, r, giro, caida, ti, g.pronto);
-
       giro *= arranque; caida *= arranque;
       const ax = (-dy * giro - dx * caida) / r + arrastre, ay = (dx * giro - dy * caida) / r, k = 1 - Math.exp(-PASO * mezcla(17, 60, rampa(1, 1.2, ti)));
       g.vx += (ax - g.vx) * k; g.vy += (ay - g.vy) * k;
       g.x += g.vx * PASO; g.y += g.vy * PASO;
-      if (ti > .7 && r < v.r * 1.12) g.vivo = false;
+      // Pasada la noche ya se apagaron: sigue el polvo.
+      if (ti > 1.1 || (ti > .7 && r < v.r * 1.12)) g.vivo = false;
     }
     if (!alguno) granosModo = 'ausentes';
   }
@@ -411,11 +412,15 @@ function moverParticulas() {
       // Lejos gira más rápido que cerca. La caída es casi pareja; en pantallas anchas, lo de afuera viene más rápido.
       giro = mezcla(giro, vg * (.5 + .5 * rampa(110, 270, p.r)) * p.vel, prisa);
       caida = mezcla(caida, vc * (.9 + .2 * p.vida0) * mezcla(1, grande, rampa(200, 600, p.r)), prisa);
+      // Si la vuelta empieza en plena ida, las que ya venían cayendo cambian de velocidad de a poco.
+      if (e.dorado > 0 && p.vida > 3) { const k = rampa(0, .22, t); giro = mezcla(p.giro, giro, k); caida = mezcla(p.caida, caida, k); }
     } else if (modo === 'ida') {
       const k = 1 + 1.3 * (1 - rampa(.9, 1.8, t)), q = rampa(.7, .82, t) * (1 - rampa(1.0, 1.3, t));
       giro = mezcla(giro * k, 680 * p.vel, q); caida = mezcla(caida * k, 460, q);
     }
     if (!vuelta) [giro, caida] = tragar(p, p.r, giro, caida, e.tIda, p.vida0);
+    // Mismo ángulo de caída que en la vuelta: unos 53 grados.
+    if (!vuelta) giro = mezcla(giro, caida * 1.33 * (.8 + .4 * p.tibio), rampa(.85, 1.05, e.tIda));
     p.fi += giro / p.r * PASO; p.r -= caida * PASO;
     p.vida += PASO * (vuelta ? 8 : 4);
     // Lo que llega al agujero no vuelve.
@@ -432,7 +437,7 @@ function moverParticulas() {
 
 let pelicula = null;
 const CADA = 4;
-const CAMPOS_G = ['x', 'y', 'vx', 'vy', 'queda', 'tope'], CAMPOS_P = ['r', 'fi', 'giro', 'caida', 'vida', 'tope'];
+const CAMPOS_G = ['x', 'y', 'vx', 'vy'], CAMPOS_P = ['r', 'fi', 'giro', 'caida', 'vida', 'tope'];
 
 const guardar = (lista, campos, vivo) => {
   const m = campos.length + 1, c = new Float32Array(lista.length * m);
@@ -466,7 +471,7 @@ function preparar(f, via) {
 /** Película desde el reposo. */
 function filmar(modo) {
   const f = preparar({ modo, desdeReposo: true, cuadros: [] }, { p: AVANCE[modo](APRETADO), x: modo === 'ida' ? DIA_X : NOCHE_X });
-  Object.assign(f.e, { modo, t: 0, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, corr: 0, [modo === 'ida' ? 'tIda' : 'tVuelta']: 0 });
+  Object.assign(f.e, { modo, t: 0, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, dorado: 0, corr: 0, [modo === 'ida' ? 'tIda' : 'tVuelta']: 0 });
   prestar(f, () => { soltarPolvo(); if (modo === 'ida') soltarGranitos(); f.cuadros.push(sacarCuadro()); Object.assign(f, relojes()); });
   return f;
 }
@@ -525,7 +530,7 @@ function agarrar(hacia) {
     const modo = e.modo === 'dia' ? 'ida' : 'vuelta';
     if (!pelicula?.desdeReposo || pelicula.modo !== modo) pelicula = filmar(modo);
     previo = null;
-    Object.assign(e, { modo, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, corr: 0 });
+    Object.assign(e, { modo, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, dorado: 0, corr: 0 });
     if (modo === 'ida') soltarGranitos();
   } else {
     if (e.modo === 'vuelta' && e.t >= PRINCIPAL.vuelta) {
@@ -1031,8 +1036,26 @@ function poner(x, y, xa, ya, tam, luz, r, g, b, esGrano, comba = 0) {
   cantidad++;
 }
 
+/** Una mota del remolino de la ida: estela curva y dorada, como las de la vuelta. */
+function estelaDorada(p, v, luz) {
+  const { modo, t } = e, vel = Math.hypot(p.vx, p.vy) + 1, arranque = 1 - rampa(1.15, 1.4, e.tIda);
+  // Mientras todavía caen lento, un mínimo de largo y un poco más de luz para que el remolino ya se vea lleno.
+  const ex = Math.min(.034, 80 / vel, Math.max((.013 + .009 * p.vida0) * (p.oro ? 1.15 : 1), mezcla(18, 26 + 16 * p.vida0, arranque) / vel));
+  const atras = (h) => { const r = p.r + p.caida * h, f = p.fi - p.giro / Math.max(p.r, 40) * h * .92, cx = v.x - (equis(modo, t) - equis(modo, t - h)); return [cx + r * Math.cos(f), 360 + r * Math.sin(f)]; };
+  const [xa, ya] = atras(ex), [xm, ym] = atras(ex / 2), dx = p.x - xa, dy = p.y - ya, l = Math.hypot(dx, dy) + .01;
+  // El agujero va rápido: ninguna estela puede pasarle por delante.
+  const cerca = Math.min(p.r, Math.hypot(xm - v.x, ym - 360), Math.hypot(xa - v.x, ya - 360)), libre = rampa(v.r * 1.05, v.r * 1.3, cerca);
+  if (libre <= 0) return;
+  // Donde el agujero le gana de mano a la mota, la estela se doblaría como un gancho: se limita la curva.
+  const comba = limitar((-(xm - (p.x + xa) / 2) * dy + (ym - (p.y + ya) / 2) * dx) / l, -.12 * l, .12 * l);
+  const base = .9 * (.4 + .75 * Math.exp(-((p.r / 330) ** 2))) * (.8 + .25 * Math.cos(p.fi + 2.5) * p.tibio);
+  const k = p.oro ? p.luz * 1.68 : Math.max(p.luz, .16 + .42 * p.vida0) * 1.28 * (.45 + .8 * p.vida0);
+  poner(p.x, p.y, xa, ya, p.tam * (p.oro ? 1.1 : .55 + .3 * p.tibio), luz * libre * base * k * (1 + .5 * arranque), 1, p.oro ? .72 : .85 - .14 * p.tibio, p.oro ? .36 : .58 - .22 * p.tibio, 0, comba * .5);
+}
+
 function juntarParticulas(v) {
-  const total = granos.length + polvo.length + estallido.length + puas.length;
+  // El polvo cuenta doble: mientras el remolino se enciende, cada mota lleva dos trazos.
+  const total = granos.length + polvo.length * 2 + estallido.length + puas.length;
   if (datos.length < total * 12) datos = new Float32Array(total * 12);
   cantidad = 0;
   const { modo, t } = e, vuelta = modo === 'vuelta';
@@ -1040,12 +1063,15 @@ function juntarParticulas(v) {
   const hayPolvo = modo === 'noche' || (modo === 'ida' && t > .32) || (vuelta && t < .605);
   if (hayPolvo) {
     const sale = salidaPolvo(), exp = vuelta ? mezcla(.016, .033, rampa(.08, .5, t)) : mezcla(.023, .0105, modo === 'ida' ? 1 - .3 * rampa(.72, .86, t) * (1 - rampa(1.0, 1.4, t)) - .6 * rampa(1.0, 1.25, t) : .4);
-    const apuro = vuelta ? rampa(.04, .24, t) : 0, borde = vuelta ? 1 - rampa(.535, .575, t) : 1;
+    const apuro = vuelta ? rampa(.04, .24, t) : 0, borde = vuelta ? 1 - rampa(.535, .575, t) : 1, rem = remolino();
     for (const p of polvo) {
       if (!p.viva || p.vida <= 0) continue;
       if (vuelta && p.r < v.r * 1.3) continue;
       const cerca = vuelta ? mezcla(rampa(60, 330, p.r), 1, rampa(.12, .32, t)) : Math.max(rampa(60, 330, p.r), .7 * rampa(1, 1.2, e.tIda));
-      const nace = Math.min(1, p.vida), k = p.luz * (vuelta ? 1 + .1 * Math.exp(-(((t - .08) / .07) ** 2)) : 1) * nace * sale * borde * (.12 + .78 * cerca) * mezcla(1, (.4 + .75 * Math.exp(-((p.r / 330) ** 2))) * (.8 + .25 * Math.cos(p.fi + 2.5) * p.tibio), apuro) * mezcla(1, p.oro ? 1.2 : mezcla(1.6, 2.1, rampa(.42, .5, t)), apuro);
+      const nace = Math.min(1, p.vida);
+      if (rem > 0) estelaDorada(p, v, rem * nace);
+      if (rem >= 1) continue;
+      const k = (1 - rem) * p.luz * (vuelta ? 1 + .1 * Math.exp(-(((t - .08) / .07) ** 2)) : 1) * nace * sale * borde * (.12 + .78 * cerca) * mezcla(1, (.4 + .75 * Math.exp(-((p.r / 330) ** 2))) * (.8 + .25 * Math.cos(p.fi + 2.5) * p.tibio), apuro) * mezcla(1, p.oro ? 1.2 : mezcla(1.6, 2.1, rampa(.42, .5, t)), apuro);
       const [r, g, b] = p.oro ? [1, .72, .36] : [mezcla(.78, 1, apuro), mezcla(.68, .85 - .14 * p.tibio, apuro), mezcla(.58, .58 - .22 * p.tibio, apuro)];
       // En reposo cada mota apunta un poco para su lado, y las doradas son manchas redondas.
       const largo0 = exp * (p.oro ? mezcla(.25, 1, apuro) : (.6 + .7 * p.vida0) * (vuelta ? 1 - .42 * Math.exp(-(((t - .08) / .07) ** 2)) - .45 * rampa(.44, .52, t) : 1)), giro = (p.vida0 - .5) * mezcla(1.5, .5, vuelta ? rampa(0, .06, t) : 0) * (1 - apuro), cg = Math.cos(giro), sg = Math.sin(giro);
@@ -1075,14 +1101,14 @@ function juntarParticulas(v) {
       let x = g.x + g.vx * vaiven, y = g.y + g.vy * vaiven, xa = x, ya = y, luz = 1, tam = g.tam, oro = 0;
       if (granosModo === 'cayendo') {
         // Ninguna estela queda más corta que un trazo, aunque la chispa vaya lenta.
-        const ex = Math.max(mezcla(.018, .024, rampa(.78, .88, ti)) + .022 * rampa(1.1, 1.35, ti) + .016 * rampa(1.45, 1.7, ti), rampa(.88, 1.0, ti) * 26 / (Math.hypot(g.vx, g.vy) + 1)); xa = x - g.vx * ex; ya = y - g.vy * ex;
+        const ex = Math.max(mezcla(.018, .024, rampa(.78, .88, ti)), rampa(.88, 1.0, ti) * 26 / (Math.hypot(g.vx, g.vy) + 1)); xa = x - g.vx * ex; ya = y - g.vy * ex;
         oro = rampa(0, 250, Math.hypot(g.vx, g.vy));
         tam *= mezcla(1, mezcla(.8, .3 + .72 / tam, claro), oro);
         // De noche la mitad casi no se ve: solo brillan las que van a llegar al agujero.
         // Las que todavía no se soltaron se apagan cuando el fuego les pasa por encima.
         if (modo === 'ida' && v.frenteR > 0 && Math.hypot(x - v.x, y - 360) > v.frenteR) luz = mezcla(.2, 1, oro);
         const afuera = modo === 'ida' && v.frenteR > 0 ? rampa(.85, 1, Math.hypot(x - v.x, y - 360) / v.frenteR) : 1;
-        luz *= g.queda * mezcla(1, .9, claro) * mezcla(1, g.pronto < .55 ? 1 - .58 * afuera : 1, rampa(.5, .62, ti) * (1 - rampa(.95, 1.1, ti)));
+        luz *= mezcla(1, .9, claro) * mezcla(1, g.pronto < .55 ? 1 - .58 * afuera : 1, rampa(.5, .62, ti) * (1 - rampa(.95, 1.1, ti)));
         const r = Math.hypot(x - v.x, y - 360); if (t > .6 && t < .8) luz *= rampa(10, 50, r); if (t <= .6 && v.solR > 0) luz *= rampa(v.solR * .9, v.solR * 1.05, r);
       } else if (granosModo === 'volviendo') {
         const tv = modo === 'vuelta' ? t : e.tVuelta;
@@ -1090,6 +1116,8 @@ function juntarParticulas(v) {
         oro = rampa(0, 1.6, Math.hypot(x - xa, y - ya)); tam *= mezcla(1, .95, oro);
         luz = rampa(.69, .77, tv) * mezcla(1, .85, oro) * (vuelta ? rampa(v.solR * .95, v.solR * 1.15, Math.hypot(x - DIA_X, y - 360)) : 1);
       }
+      // Se funden de a una en el remolino dorado del polvo.
+      if (granosModo === 'cayendo') luz *= 1 - rampa(.78 + .16 * g.pronto, .92 + .16 * g.pronto, ti);
       // De dorado a cobre. En vuelo se ponen más amarillos; al caer al agujero, casi blancos.
       const cobre = g.tono < .3 ? 1 : 0, caliente = granosModo === 'volviendo' ? oro * .8 * (1 - rampa(1.0, 1.7, t)) : oro * (.35 + .5 * rampa(.6, .72, ti));
       let r = mezcla(.87, .76, cobre), gg = mezcla(.63, .46, cobre), b = mezcla(.28, .30, cobre);
@@ -1388,7 +1416,7 @@ function mostrarMovimiento() {
 }
 /** Lleva la escena directo al estado elegido, sin recorrido. */
 function saltar() {
-  Object.assign(e, { modo: e.oscuro ? 'noche' : 'dia', t: 0, tVuelta: 99, tIda: 99, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, corr: 0, mano: '' });
+  Object.assign(e, { modo: e.oscuro ? 'noche' : 'dia', t: 0, tVuelta: 99, tIda: 99, dx: 0, dr: 0, dsol: 0, dcalor: 0, dbrillo: 0, dpolvo: 1, dorado: 0, corr: 0, mano: '' });
   granosModo = e.oscuro ? 'ausentes' : 'quietos';
   for (const p of polvo) p.viva = false;
   crearParticulas(); paso(); dibujar();
