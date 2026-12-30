@@ -12,9 +12,9 @@ Un interruptor claro/oscuro a pantalla completa. [Probarlo](https://ryseofkylo.g
 
 ### [Flux](flux-energy-fibre-donut/)
 
-[![Fibras luminosas dentro de una esfera de vidrio, con la carga del auto elegida](flux-energy-fibre-donut/captura.jpg)](https://ryseofkylo.github.io/ui-lab/flux-energy-fibre-donut/)
+[![Fibras luminosas dentro de una esfera de vidrio, con un anillo de 24 horas alrededor](flux-energy-fibre-donut/captura.jpg)](https://ryseofkylo.github.io/ui-lab/flux-energy-fibre-donut/)
 
-El consumo eléctrico de una casa en 3.600 fibras de luz que responden al mouse y al dedo. [Probarlo](https://ryseofkylo.github.io/ui-lab/flux-energy-fibre-donut/) · [Código](flux-energy-fibre-donut/)
+Un día de consumo eléctrico en 3.600 fibras de luz que responden al mouse y al dedo. [Probarlo](https://ryseofkylo.github.io/ui-lab/flux-energy-fibre-donut/) · [Código](flux-energy-fibre-donut/)
 
 ## Agregar un experimento
 

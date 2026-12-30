@@ -6,7 +6,7 @@ import { A0, CX, CY, RAD } from './geometria.js';
 // Así la densidad es pareja: una porción chica no se quema y una grande no queda rala.
 const TOTAL = 3600, RESERVA = 2600, TRAMOS = 14, CAMPOS = 6;
 
-const COMUN = `uniform float B[6];uniform float HV[5];uniform vec3 CL[5];uniform vec2 C;uniform vec2 R;uniform float RAD,VR,G,T,LS,PS;uniform vec2 LP[5];`;
+const COMUN = `uniform float B[6];uniform float HV[5];uniform vec3 CL[5];uniform vec2 C;uniform vec2 R;uniform float RAD,VR,G,T,LS,PS;uniform vec2 LP[5];uniform float LV[5];uniform vec3 LC;uniform vec2 LD;uniform float TL;`;
 const VS_FIBRA = `precision highp float;attribute vec4 aS;attribute vec2 aU;${COMUN}
 uniform vec3 M;uniform vec2 MV;uniform vec3 W;uniform float DN,LG;
 varying vec3 vC;varying float vA;
@@ -17,7 +17,7 @@ void main(){
   float span=a1-a0;float cupo=span*DN;
   if(aU.y>cupo){gl_Position=vec4(2.,2.,0.,1.);gl_PointSize=0.;vC=vec3(0.);vA=0.;return;}
   float mrg=min(.008,span*.3);float f=a0+mrg+aS.y*max(span-2.*mrg,0.);
-  float len=(.38+.62*aS.z*aS.z)*(.88+.1*hv)*G;
+  float len=(.38+.62*aS.z*aS.z)*(.88+.1*hv)*G*TL;
   float vr=VR*G;float r=vr+u*len*(.93-vr);
   float curl=(.65*sin(f*18.85+float(s)*1.3)+.5*(aS.w-.5))*.34*u*u;
   float sway=.028*sin(T*2.+aS.w*6.283)*u*u+.012*sin(T*3.+aS.z*9.)*u;
@@ -33,7 +33,7 @@ void main(){
   a*=.55+.45*hv;
   a+=.42*cerca*u+.7*onda;
   if(u<.01)a=(.5+.5*sin(T*4.+aS.z*40.))*.9*(.6+.3*hv);
-  for(int j=0;j<5;j++){vec2 dl=p-LP[j];a*=1.-.9*LS*exp(-(dl.x*dl.x/(104.*104.*PS*PS)+dl.y*dl.y/(62.*62.*PS*PS))*1.5);}
+  for(int j=0;j<5;j++){vec2 dl=p-LP[j];a*=1.-.9*LS*LV[j]*exp(-(dl.x*dl.x/(104.*104.*PS*PS)+dl.y*dl.y/(62.*62.*PS*PS))*1.5);}
   a*=smoothstep(0.,.004,span)*smoothstep(0.,.02,cupo-aU.y)*max(1.,cupo);
   vC=mix(vec3(.5,.66,1.),cl,.6);vA=a*G*LG;
   gl_PointSize=(1.6+4.*aS.z*aS.z)*PS*(1.+.3*hv+.5*cerca)*(u>.99?1.:.6);
@@ -45,35 +45,36 @@ const FS_FONDO = `precision highp float;${COMUN}
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 void main(){
-  vec2 px=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);vec2 d=(px-C)/RAD;float rd=length(d);
-  vec3 col=vec3(.003,.006,.016)+vec3(.10,.16,.34)*exp(-max(rd-1.,0.)*12.)*.16*step(1.,rd);
+  vec2 px=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);vec2 d=(px-C)/RAD;float rd=length(d);vec2 nd=d/max(rd,.0001);
+  // la luz llega desde la hora elegida en el anillo
+  float frente=dot(nd,LD);
+  vec3 col=vec3(.003,.006,.016)+LC*(.4+1.2*smoothstep(-.2,1.,frente))*exp(-max(rd-1.,0.)*12.)*.05*step(1.,rd);
   if(rd<1.03){
     float inside=1.-smoothstep(.994,1.004,rd);
     float a=atan(-d.y,d.x);float f=fract((${A0.toFixed(6)}-a)/6.2831853);
-    vec3 body=mix(vec3(.025,.05,.12),vec3(.006,.012,.035),smoothstep(-.7,.9,d.y+d.x*.25));
+    vec3 body=mix(vec3(.025,.05,.12),vec3(.006,.012,.035),smoothstep(-.7,.9,-dot(d,LD)));
+    body+=LC*vec3(.035,.032,.05)*smoothstep(-.2,1.,dot(d,LD));
     vec3 hz=vec3(0.);float vr=VR*G;
     for(int i=0;i<5;i++){float a0=B[i],b0=B[i+1];float m=smoothstep(a0,a0+.02,f)*(1.-smoothstep(b0-.02,b0,f))*smoothstep(0.,.01,b0-a0);
       float n=vn(vec2(f*60.+float(i)*3.,rd*2.-T*.3));
       hz+=CL[i]*m*(.5+.6*HV[i])*(.6+.5*n);}
-    float env=smoothstep(vr,vr+.05,rd)*(1.-smoothstep(.55,.95,rd))*G;
+    float env=smoothstep(vr,vr+.05,rd)*(1.-smoothstep(.55*TL,.95*TL,rd))*G;
     body+=hz*env*.10+vec3(.35,.5,1.)*exp(-max(rd-vr,0.)*9.)*.12*G*step(vr,rd);
     float inner=1.-smoothstep(vr-.01,vr+.004,rd);
     body=mix(body,vec3(.008,.016,.04)+vec3(.1,.16,.36)*exp(-(vr-rd)*30.)*.25,inner*G);
-    float clr=1.;for(int j=0;j<5;j++){vec2 dl=px-LP[j];clr*=1.-.6*LS*exp(-(dl.x*dl.x/(96.*96.*PS*PS)+dl.y*dl.y/(56.*56.*PS*PS))*1.6);}
+    float clr=1.;for(int j=0;j<5;j++){vec2 dl=px-LP[j];clr*=1.-.6*LS*LV[j]*exp(-(dl.x*dl.x/(96.*96.*PS*PS)+dl.y*dl.y/(56.*56.*PS*PS))*1.6);}
     col=mix(col,body*clr,inside);
-    vec2 nd=d/max(rd,.0001);
-    float top=smoothstep(.1,1.,dot(nd,vec2(0.,-1.)));
-    float side=smoothstep(.2,1.,dot(nd,normalize(vec2(-.7,.7))));
-    col+=vec3(.5,.62,1.)*pow(smoothstep(.86,1.,rd),4.)*inside*(.1+.25*side+.25*top);
-    col+=vec3(.82,.9,1.)*exp(-pow((rd-.991)*160.,2.))*(.12+.45*top+.3*side);
-    float refl=smoothstep(.7,.92,rd)*(1.-smoothstep(.92,.985,rd))*smoothstep(.55,1.,dot(nd,normalize(vec2(-.3,-.95))));
-    col+=vec3(.6,.72,1.)*refl*.14*inside;
+    float top=smoothstep(.1,1.,frente);float side=smoothstep(.2,1.,-frente);vec3 borde=mix(vec3(.5,.62,1.),LC,.75);
+    col+=borde*pow(smoothstep(.86,1.,rd),4.)*inside*(.1+.25*side+.25*top);
+    col+=mix(borde,vec3(1.),.35)*exp(-pow((rd-.991)*160.,2.))*(.12+.45*top+.3*side);
+    float refl=smoothstep(.7,.92,rd)*(1.-smoothstep(.92,.985,rd))*smoothstep(.55,1.,frente);
+    col+=borde*refl*.14*inside;
   }
   gl_FragColor=vec4(col,1.);
 }`;
 
 const azar = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const UNIFORMES = ['B', 'HV', 'CL', 'C', 'R', 'RAD', 'VR', 'G', 'T', 'LS', 'PS', 'LP', 'M', 'MV', 'W', 'DN', 'LG'];
+const UNIFORMES = ['B', 'HV', 'CL', 'C', 'R', 'RAD', 'VR', 'G', 'T', 'LS', 'PS', 'LP', 'LV', 'LC', 'LD', 'TL', 'M', 'MV', 'W', 'DN', 'LG'];
 const colores = new Float32Array(COLORES.flat());
 
 /** Devuelve { dibujar, escala } o null si el navegador no tiene WebGL. */
@@ -128,6 +129,7 @@ export function crearFibras(canvas, guardar) {
     gl.uniform2f(u.C, CX * Q, CY * Q); gl.uniform2f(u.R, 1080 * Q, 1080 * Q); gl.uniform1f(u.RAD, RAD * Q);
     gl.uniform1f(u.VR, e.VR); gl.uniform1f(u.G, e.G); gl.uniform1f(u.T, e.T); gl.uniform1f(u.LS, e.LS); gl.uniform1f(u.PS, Q);
     gl.uniform2fv(u.LP, e.LP.map(x => x * Q));
+    gl.uniform1fv(u.LV, e.LV); gl.uniform3fv(u.LC, e.luz); gl.uniform2fv(u.LD, e.haciaLuz); gl.uniform1f(u.TL, e.largo);
     gl.uniform3f(u.M, e.mano.x * Q, e.mano.y * Q, e.mano.fuerza); gl.uniform2f(u.MV, e.mano.vx, e.mano.vy);
     gl.uniform3f(u.W, e.onda.x * Q, e.onda.y * Q, e.onda.edad);
     gl.uniform1f(u.DN, TOTAL * densidad / RESERVA);

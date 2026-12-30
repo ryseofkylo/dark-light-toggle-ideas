@@ -14,12 +14,13 @@ export function porcionEn(x, y, B, hueco, borde = .92) {
   return -1;
 }
 
-/** Centros de los textos: la mitad de cada porción, separados lo suficiente para no pisarse. */
-export function centros(B, separacion) {
+/** Centros de los textos: la mitad de cada porción, separados para no pisarse. ver[i] (0 a 1) es cuánto se ve cada uno. */
+export function centros(B, separacion, ver) {
   const m = [0, 1, 2, 3, 4].map(i => (B[i] + B[i + 1]) / 2);
-  for (let n = 0; n < 60; n++) for (let i = 0; i < 5; i++) {
-    const j = (i + 1) % 5, falta = separacion - (m[j] + (j ? 0 : 1) - m[i]);
+  const separar = (i, j, vuelta) => {
+    const falta = separacion * Math.min(ver[i], ver[j]) - (m[j] + vuelta - m[i]);
     if (falta > 0) { m[i] -= falta / 2; m[j] += falta / 2; }
-  }
+  };
+  for (let n = 0; n < 40; n++) for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) { separar(i, j, 0); separar(j, i, 1); }
   return m;
 }

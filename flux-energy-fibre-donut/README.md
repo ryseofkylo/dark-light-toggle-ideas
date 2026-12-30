@@ -1,16 +1,23 @@
 # Flux
 
-Un gráfico de dona del consumo eléctrico de una casa, hecho con 3.600 fibras de luz dentro de una esfera de vidrio.
+El consumo eléctrico de una casa a lo largo de un día, hecho con 3.600 fibras de luz dentro de una esfera de vidrio.
 Las fibras responden al mouse y al dedo. Los datos son de ejemplo, no son mediciones.
 
 ## Qué se puede hacer
 
 - **Mover las fibras.** Se abren al paso del mouse o del dedo y vuelven a su lugar.
 - **Elegir un consumo.** Queda resaltado y el centro muestra sus kWh. Otro toque lo suelta.
-- **Cambiar entre día y noche.** Las fibras se reacomodan con los datos.
-- **Mirar la demo.** Arranca sola y dura 14 segundos. Se detiene apenas la persona interviene.
+- **Cambiar la hora.** Se arrastra la luz del anillo, se toca otro punto o se usan los botones. La luz de la esfera llega desde esa hora.
+- **Reproducir el día.** Arranca solo y pasa las 24 horas en 20 segundos. Se detiene al elegir una hora o un consumo; mover las fibras no lo frena.
 
-Con teclado: Tab para llegar a los consumos, flechas para recorrerlos, Enter para elegir y Escape para soltar.
+## Cómo se lee
+
+- **Ancho de cada porción:** qué parte del consumo de ese momento le toca.
+- **Largo de las fibras:** cuánto usa la casa entera en ese momento. De madrugada son cortas y a la noche, largas.
+- **Rayas del anillo:** el consumo de cada cuarto de hora. Las claras ya pasaron. En ámbar, el consumo elegido.
+- **Centro:** kW, lo que se usa ahora, y kWh, lo que se juntó desde la medianoche.
+
+Con teclado: Tab para llegar a los consumos, flechas para recorrerlos, Enter para elegir y Escape para soltar. En la perilla de la hora, las flechas mueven 15 minutos, Re Pág y Av Pág una hora, e Inicio y Fin van a los extremos.
 
 Si el sistema pide menos movimiento, la página se anima igual y aparece el botón "Reducir movimiento". La elección se recuerda.
 
@@ -29,13 +36,13 @@ WebGL dibuja tres pasadas: fondo y esfera, fibras, y puntas con chispas. La form
 Cada porción tiene una reserva de fibras y muestra las que le tocan por su tamaño. Así la densidad es siempre pareja.
 Los textos son HTML encima del lienzo. Si el equipo no llega a un ritmo fluido, la página baja sola la resolución y la cantidad de fibras.
 
-- `src/datos.js`: consumos, nombres y colores.
-- `src/demo.js`: la demo. Cada valor sale solo del tiempo `t`.
+- `src/datos.js`: kW de cada consumo por hora, nombres y colores.
+- `src/anillo.js`: el anillo de 24 horas y la luz de cada momento.
 - `src/geometria.js`: ángulos, porciones y separación de los textos.
 - `src/fibras.js`: shaders y dibujo.
 - `src/main.js`: estado, interacción y tamaño de pantalla.
 
-Con `?rec` el reloj no corre: `window.__render(t)` dibuja el segundo `t` de la demo, y el mismo `t` da siempre el mismo cuadro. `?rec&q=2` dibuja al doble de resolución.
+Con `?rec` el reloj no corre: `window.__render(t)` dibuja el segundo `t`: 2 de apertura y después el día, desde las 7. El mismo `t` da siempre el mismo dibujo. `?rec&q=2` dibuja al doble de resolución.
 
 ## Licencias
 
