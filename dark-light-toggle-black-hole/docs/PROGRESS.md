@@ -12,6 +12,9 @@ no pasa la rúbrica completa.** Falta que la persona decida si alcanza.
 | Criterio | Estado | Evidencia |
 |---|---|---|
 | Clic, dedo, Espacio y Enter | VERIFICADO | Playwright, con la página en una subcarpeta |
+| Arrastre: la perilla sigue al dedo y suelta para el lado correcto | VERIFICADO | Playwright con ratón y táctil: antes y después de la mitad, ir y volver, tirones, soltar fuera, perder el foco, cambiar el tamaño y mezclar con clics |
+| Al soltar nada salta | VERIFICADO | Perilla y partículas medidas paso a paso en 8 puntos del recorrido |
+| El cielo queda vacío de noche | VERIFICADO | 0 motas a los 4,5 segundos en 960×720, 390×844 y 1920×1080 |
 | Mantener una tecla cuenta una sola vez | VERIFICADO | Playwright |
 | `aria-checked` coincide con lo que se ve en reposo | VERIFICADO | Cuatro ráfagas de 5 a 12 clics, también en plena animación |
 | No se pone lento | VERIFICADO | 50 idas y vueltas: mismo tiempo por cuadro al principio y al final |
@@ -59,7 +62,10 @@ Diferencias que quedan, de más a menos visible:
 
 - WebGL 2 directo, sin bibliotecas: alcanza con un dibujo de fondo y uno de partículas.
 - El sonido arranca apagado, a pedido.
-- No hay arrastre: la referencia solo muestra clics.
+- El arrastre se agregó a pedido. La referencia solo muestra clics, así que ese movimiento es diseño propio.
+- La explosión no se recorre con el dedo: dura una fracción de segundo y a mano parece una foto trabada.
+- El agujero absorbe todo el polvo, a pedido. En la referencia el polvo sigue cayendo sin fin. Por eso la noche en reposo y
+  el primer cuarto de segundo de la vuelta ya no coinciden con ella. Las tablas de arriba son anteriores a este cambio.
 - El contorno del papel quemado sale de una tabla de medidas. Ajustarlo a ojo no daba la misma forma.
 - La dirección y la velocidad de las chispas salen de un campo medido en la referencia. Ajustarlas a ojo no mejoraba.
 - La posición del agujero se midió cuadro por cuadro. En la ida estaba hasta 12 píxeles corrida y se corrigió.
