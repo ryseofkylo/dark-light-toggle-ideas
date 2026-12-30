@@ -32,16 +32,28 @@ entre uno y otro.
 | 4 | 23 | 18 | 17 | 11 |
 | 5 | 23 | 15 | 18 | 11 |
 | 6 | 23 | 16 | 14 | 9 |
+| 7 | 22 | 19 | 14 | 12 |
+| 8 | 23 | 11 | 12 | 10 |
+| 9 | 21 | 15 | 12 | 14 |
 
-Después de la ronda 6 solo se afinaron los aros y se quitaron motas sobre el sol. Ese cambio no pasó por un revisor.
+Los puntajes suben y bajan aunque la imagen no cambie: cada revisor es más o menos estricto. Por eso se sumó una comparación
+a ciegas. Un juez ve 20 instantes con la versión subida antes (`f3514c6`), la nueva y la referencia, sin saber cuál es cuál.
+
+| Comparación a ciegas | Gana la nueva | Empate | Gana la anterior |
+|---|---|---|---|
+| Versión de la ronda 9 | 15 (7 claras) | 2 | 3 (1 clara) |
+| Versión final | 10 (5 claras) | 5 | 5 (ninguna clara) |
+
+La versión final corrige puntos de la ronda 9. No volvió a pasar por la rúbrica, solo por la comparación a ciegas.
 
 Diferencias que quedan, de más a menos visible:
 
-1. **Vuelta +0,68**: el centro de la explosión tiene un borde liso. En la referencia es deshilachado y con más rayos.
-2. **Vuelta +0,42 a +0,52**: las chispas son más rectas y nítidas, con menos bruma entre ellas.
-3. **Ida +0,70 a +1,40**: hay menos chispas cerca del agujero, y son más largas.
-4. **Vuelta +0,63**: la bola es más blanca, con menos textura naranja.
-5. **Ida +0,43**: la llama gruesa está abajo. En la referencia está arriba.
+1. **Vuelta +0,52**: hay menos chispas y menos bruma. El centro es redondo; en la referencia es una mancha estirada.
+2. **Vuelta +0,68**: el centro de la explosión es más liso y parejo, con rayos más regulares.
+3. **Vuelta +0,63**: el núcleo blanco es más chico y la bola se ve más nítida.
+4. **Vuelta +0,78 y +0,95**: el borde quemado es más marrón. El sol tiene menos grano y faltan chispas gruesas abajo a la izquierda.
+5. **Ida +0,43**: la llama es más fina, sin el bulto grande de arriba a la izquierda.
+6. **Ida +1,10 a +1,75**: las chispas brillantes forman un arco más ordenado y caen menos sobre el disco.
 
 ## Decisiones
 
@@ -49,3 +61,5 @@ Diferencias que quedan, de más a menos visible:
 - El sonido arranca apagado, a pedido.
 - No hay arrastre: la referencia solo muestra clics.
 - El contorno del papel quemado sale de una tabla de medidas. Ajustarlo a ojo no daba la misma forma.
+- La dirección y la velocidad de las chispas salen de un campo medido en la referencia. Ajustarlas a ojo no mejoraba.
+- La posición del agujero se midió cuadro por cuadro. En la ida estaba hasta 12 píxeles corrida y se corrigió.

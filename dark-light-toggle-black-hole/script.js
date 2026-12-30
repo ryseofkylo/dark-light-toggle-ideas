@@ -19,8 +19,8 @@ const CURVAS = {
     solR: [0, 100, .017, 102, .05, 106, .1, 109, .15, 110, .2, 109, .25, 105, .3, 100, .35, 96, .4, 91, .45, 84, .5, 76, .55, 65, .6, 51, .633, 36, .667, 16, .69, 0],
     calor: [0, 0, .18, 0, .25, .14, .3, .3, .37, .5, .43, .68, .5, .85, .58, 1, .7, 1],
     solX: [0, 659, .5, 658, .567, 654, .633, 646, .667, 640, .7, 630],
-    x: [.7, 630, .717, 623, .733, 616, .75, 607, .783, 585.5, .817, 558.5, .85, 524.5, .883, 482, .917, 439.5, .95, 404.5, .983, 376, 1.017, 350.5, 1.05, 329, 1.083, 315.5, 1.117, 306, 1.15, 302, 1.22, 299, 1.3, 298.5, 1.42, 301],
-    r: [.7, 13, .717, 19, .733, 24.5, .75, 30, .783, 39.5, .817, 46.5, .85, 47.5, .883, 46, .917, 45.5, .967, 44.5, 1.017, 43, 1.083, 41.5, 1.117, 42, 1.2, 44.5, 1.3, 46.5],
+    x: [.7, 630, .717, 623, .733, 616, .75, 607, .783, 585.5, .817, 558.5, .85, 524.5, .883, 482, .917, 439.5, .95, 405, .983, 378, 1.017, 356, 1.05, 339, 1.083, 326, 1.117, 316.5, 1.15, 310.5, 1.22, 303.5, 1.3, 301, 1.42, 301],
+    r: [.7, 13, .717, 19, .733, 24.5, .75, 30, .783, 36, .817, 42.5, .85, 45, .883, 45, .917, 45.5, .967, 44.5, 1.017, 43, 1.083, 41.5, 1.117, 42, 1.2, 44.5, 1.3, 46.5],
     disco: [.717, .02, .78, .1, .85, .16, .9, .35, .95, .7, 1.03, 1],
     destello: [.55, 0, .62, .5, .667, 1, .7, 1, .75, .72, .8, .3, .86, 0],
     frenteR: [0.285, 860, 0.317, 722, 0.333, 702, 0.367, 654, 0.4, 624, 0.433, 567, 0.467, 529, 0.5, 506, 0.533, 479, 0.567, 427, 0.6, 403, 0.633, 348, 0.667, 310, 0.7, 273, 0.733, 241, 0.767, 199, 0.8, 168, 0.833, 135, 0.867, 114, 0.9, 85, 0.92, 74, 0.95, 50],
@@ -35,6 +35,9 @@ const CURVAS = {
     calor: [.7, 1, .74, .9, .8, .86, .883, .74, .983, .58, 1.05, .52, 1.12, .43, 1.25, .28, 1.4, .16, 1.6, .09, 1.85, .02, 2.1, 0],
     frenteR: [0.617, 40, 0.633, 82, 0.667, 142, 0.7, 187, 0.717, 215, 0.733, 241, 0.75, 274, 0.783, 339, 0.817, 420, 0.85, 480, 0.883, 553, 0.917, 630, 0.95, 630, 0.983, 790, 1.05, 960],
     frenteLuz: [.6, .3, .64, 1, 1.0, 1, 1.1, 0],
+    // Con qué velocidad gira y cae el polvo, en píxeles por segundo. Salen de medir la dirección de las estelas.
+    giro: [0, 300, .083, 620, .167, 1100, .25, 1550, .333, 2420, .383, 3280, .417, 3650, .45, 3550, .483, 3640, .517, 4300, .55, 4700],
+    caida: [0, 60, .083, 330, .167, 640, .25, 930, .333, 1400, .383, 1800, .417, 1880, .45, 1780, .483, 1900, .517, 2420, .533, 3100, .56, 3400],
     aroR: [.61, 100, .633, 135, .667, 202, .7, 263, .733, 325, .767, 378, .8, 430, .833, 475, .867, 518, .9, 558, .95, 606, 1, 645, 1.1, 712, 1.25, 790, 1.45, 860, 1.7, 910],
     aroLuz: [.605, 0, .63, 1, .85, 1, 1.0, .75, 1.2, .42, 1.4, .14, 1.6, 0],
   },
@@ -188,7 +191,7 @@ function empezar(modo) {
 }
 
 /** Cuánto se ve del polvo de la noche: entra de a poco después de la ida. */
-const salidaPolvo = () => (e.modo === 'ida' ? .12 * rampa(.32, .7, e.t) + .88 * rampa(.9, 1.7, e.t) : e.modo === 'vuelta' ? mezcla(e.dpolvo, 1, rampa(0, .3, e.t)) : 1);
+const salidaPolvo = () => (e.modo === 'ida' ? .12 * rampa(.32, .7, e.t) + .34 * rampa(.74, .88, e.t) + .54 * rampa(1.1, 1.9, e.t) : e.modo === 'vuelta' ? mezcla(e.dpolvo, 1, rampa(0, .3, e.t)) : 1);
 
 /** Avanza un paso fijo. Con los mismos pasos, la escena queda siempre igual. */
 function paso() {
@@ -214,6 +217,7 @@ let vista = { x0: 0, y0: 0, x1: 960, y1: 720 };
 let granos = [];
 let polvo = [];
 let estallido = [];
+let puas = [];
 /** 'quietos', 'cayendo', 'ausentes' o 'volviendo'. */
 let granosModo = 'quietos';
 const CELDA = 44;
@@ -245,12 +249,19 @@ function crearParticulas(desdeCero = false) {
   } else polvo = [];
   for (let k = polvo.length; k < cuantos; k++) {
     const oro = a() < .055;
-    polvo.push({ r: 50 + (radioPolvo - 50) * a(), fi: a() * 6.2832, luz: oro ? .34 + .36 * a() : .07 + .68 * a() ** 3.4, tam: oro ? 1.6 + 1.5 * a() : .5 + .5 * a(), oro, tibio: a(), vel: .8 + .4 * a(), vida: a(), vida0: a(), x: 0, y: 0, vx: 0, vy: 0, corrido: a() });
+    polvo.push({ r: 50 + (radioPolvo - 50) * a(), fi: a() * 6.2832, luz: oro ? .34 + .36 * a() : .06 + .66 * a() ** 4.2, tam: oro ? 1.6 + 1.5 * a() : .5 + .5 * a(), oro, tibio: a(), vel: .8 + .4 * a(), vida: a(), vida0: a(), x: 0, y: 0, vx: 0, vy: 0, corrido: a() });
   }
   estallido = [];
-  for (let k = 0; k < 760; k++) {
+  for (let k = 0; k < 900; k++) {
     const fi = a() * 6.2832;
     estallido.push({ r0: a(), fi, alcance: (90 + 230 * a() ** 1.6) * (1 + .22 * Math.sin(fi) + .12 * Math.sin(3 * fi + 1)), nace: .635 + .04 * a(), vida: .11 + .22 * a(), tam: .7 + .8 * a() });
+  }
+  puas = [];
+  for (let k = 0; k < 120; k++) {
+    // Casi todas para abajo y a la izquierda; pocas para arriba.
+    let fi = a() * 6.2832;
+    if (a() > .4 + .6 * (.5 + .5 * Math.cos(fi - 1.9))) fi = 1.9 + (a() - .5) * 2.8;
+    puas.push({ fi, lejos: .92 + .3 * a() ** 1.7, largo: 18 + 40 * a(), tam: .55 + .5 * a(), luz: .55 + .45 * a(), torcido: (a() - .5) * .1 });
   }
   if (desdeCero) azarPolvo = azar(4242);
 }
@@ -273,7 +284,7 @@ function soltarGranitos() {
     } else Object.assign(g, { x: g.hx, y: g.hy, vx: 0, vy: 0 });
     g.vivo = true;
     // Se sueltan de a poco, desde el sol hacia afuera.
-    g.sale = .13 + .32 * Math.min(1.15, Math.max(0, g.d - 100) / 600) + .05 * (g.s - .5);
+    g.sale = .105 + .27 * Math.min(1.15, Math.max(0, g.d - 100) / 600) + .05 * (g.s - .5);
     g.llega = 0; g.queda = 1;
     // Ninguna sigue un círculo perfecto: cada una gira alrededor de su propio centro y a su ritmo.
     const a = azar(g.s * 1e9);
@@ -289,35 +300,37 @@ function moverParticulas() {
 
   if (granosModo === 'cayendo') {
     let alguno = false;
-    const arrastre = !vuelta && t > .72 && t < 1.2 ? .48 * (C.ida.x(t) - C.ida.x(t - .01)) / .01 : 0;
+    // El agujero, al cruzar la pantalla, las lleva con él.
+    const arrastre = modo === 'ida' ? rampa(.7, .8, t) * (C.ida.x(t) - C.ida.x(t - .01)) / .01 : 0;
     for (const g of granos) {
       if (!g.vivo) continue;
       alguno = true;
       const ti = e.tIda;
       if (ti < g.sale) continue;
       const suelta = 1 - .8 * rampa(1.0, 1.3, ti), junto = Math.min(1, Math.hypot(g.x - v.x, g.y - 360) / 330) * suelta;
-      const dx = g.x - v.x - g.cx * junto, dy = g.y - 360 - g.cy * junto, r = Math.hypot(dx, dy) + 1e-3;
-      const arranque = rampa(-.03, .34, ti - g.sale);
+      const dx = g.x - v.x - g.cx * junto * (1 - .7 * rampa(.7, .85, ti)), dy = g.y - 360 - g.cy * junto * (1 - .7 * rampa(.7, .85, ti)), r = Math.hypot(dx, dy) + 1e-3;
+      const arranque = rampa(-.03, .26, ti - g.sale);
       let giro = (780 * Math.exp(-(((r - 230) / 330) ** 2)) + 90) * g.vel;
-      let caida = mezcla(230, 620, rampa(.58, .92, ti)) * (r < 250 ? (250 / Math.max(r, 90)) ** .5 : mezcla(1, 250 / r, .6));
+      let caida = mezcla(230, 520, rampa(.45, .7, ti)) * (r < 250 ? (250 / Math.max(r, 90)) ** .5 : mezcla(1, 250 / r, .6));
+      // Con el agujero ya nacido valen las velocidades medidas en la referencia.
+      const med = rampa(.68, .82, ti);
+      giro = mezcla(giro, mezcla(1050, 640, rampa(150, 400, r)) * (.65 + .7 * g.pronto), med);
+      caida = mezcla(caida, mezcla(mezcla(560, 860, rampa(.88, 1.0, ti)), mezcla(420, 600, rampa(.88, 1.0, ti)), rampa(110, 330, r)) * (.65 + .7 * g.pronto) * (.9 + .2 * g.tono), med);
       // La mayoría se apaga enseguida. Un grupo que viene por la izquierda da la vuelta por arriba y cae último.
       if (ti > .86) {
         if (!g.llega) {
           const lado = Math.max(0, Math.cos(Math.atan2(g.y - 360, g.x - NOCHE_X) - 3.2));
-          const cola = lado > .15 && g.y < 470, atras = g.x > v.x + 130 || g.y > 640;
-          g.llega = cola ? 1.18 + .82 * g.tono ** .6 * rampa(90, 290, r) : (atras ? .93 : 1.05) + .16 * g.tono;
+          const cola = lado > .15 && g.y < 470, atras = g.x > v.x + 130 || g.y > 570;
+          g.llega = cola && g.s > .22 ? 1.22 + .78 * g.tono ** .6 * rampa(90, 290, r) : (atras ? .92 : .98) + (atras ? .24 : .36) * g.tono ** 1.2;
         }
-        if (g.llega > 1.2) { caida *= mezcla(.3 + .9 * g.pronto, 1, rampa(1.2, 1.7, ti)); giro *= .62; }
+        if (ti > 1.15) { const lento = mezcla(1, .38 + .6 * g.pronto, rampa(1.15, 1.3, ti)); caida *= lento; giro *= lento; }
         // Al pasar por delante del disco ya no vuelven a salir por abajo.
-        if (ti > 1.15 && dy > -40 && g.x > NOCHE_X - 40) g.llega = Math.min(g.llega, ti + .05);
+        if (ti > 1.2 && dy > 22 && g.x > NOCHE_X - 40) g.llega = Math.min(g.llega, ti + .05);
         g.queda = 1 - rampa(g.llega - .09, g.llega, ti);
         if (g.queda <= 0) g.vivo = false;
       }
 
-      // Las que quedaron atrás, a la derecha, persiguen al agujero en vez de rodearlo.
-      giro *= 1 - .72 * rampa(.74, .84, ti) * (1 - rampa(1.0, 1.15, ti)) * rampa(-40, 140, dx);
       giro *= arranque; caida *= arranque;
-      // El agujero, al cruzar la pantalla, las arrastra con él.
       const ax = (-dy * giro - dx * caida) / r + arrastre, ay = (dx * giro - dy * caida) / r, k = 1 - Math.exp(-PASO * 17);
       g.vx += (ax - g.vx) * k; g.vy += (ay - g.vy) * k;
       g.x += g.vx * PASO; g.y += g.vy * PASO;
@@ -331,18 +344,18 @@ function moverParticulas() {
 
   // El polvo cae en espiral. En la vuelta el agujero se lo traga entero.
   if (modo === 'dia' || (modo === 'ida' && t < .3) || (vuelta && t > .62)) return;
-  let prisa_ = 0;
-  // El agujero cruza la pantalla y tira del polvo: las estelas de atrás apuntan derecho a él.
-  const tiron = vuelta && t > .3 && t < .56 ? .5 * rampa(.3, .45, t) * (C.vuelta.x(t) - C.vuelta.x(t - .01)) / .01 : 0;
-  const cx = v.x, prisa = vuelta ? rampa(0, .1, t) : 0, queda = .592 - t;
+  const viaje = modo === 'ida' ? (C.ida.x(t) - C.ida.x(t - .01)) / .01 : 0;
+  const cx = v.x, prisa = vuelta ? rampa(0, .1, t) : 0, vg = C.vuelta.giro(t), vc = C.vuelta.caida(t), grande = Math.max(1, radioPolvo / 830);
   for (const p of polvo) {
     let giro = (380 * rampa(0, 400, p.r) + 25) * p.vel, caida = giro * .5 + 14 + 3000 / p.r;
     if (vuelta) {
-      // Pegadas al agujero caen casi derecho.
-      prisa_ = prisa * (.35 + .65 * rampa(20, 240, p.r));
-      giro = mezcla(giro, Math.max(giro, p.r * Math.min(13, 1.6 / Math.max(queda, .02)) * p.vel), prisa_);
-      caida = mezcla(caida, Math.max(caida, p.r * mezcla(.56, .86, rampa(.36, .5, t)) / Math.max(queda, .008)), prisa);
-    } else if (modo === 'ida') { const k = 1 + 1.3 * (1 - rampa(.9, 1.8, t)); giro *= k; caida *= k; }
+      // Lejos gira más rápido que cerca. La caída es casi pareja; en pantallas anchas, lo de afuera viene más rápido.
+      giro = mezcla(giro, vg * (.5 + .5 * rampa(110, 270, p.r)) * p.vel, prisa);
+      caida = mezcla(caida, vc * (.9 + .2 * p.vida0) * mezcla(1, grande, rampa(200, 600, p.r)), prisa);
+    } else if (modo === 'ida') {
+      const k = 1 + 1.3 * (1 - rampa(.9, 1.8, t)), q = rampa(.7, .82, t) * (1 - rampa(1.0, 1.3, t));
+      giro = mezcla(giro * k, 680 * p.vel, q); caida = mezcla(caida * k, 460, q);
+    }
     p.fi += giro / p.r * PASO; p.r -= caida * PASO;
     p.vida += PASO * 4;
     if (p.r < v.r * 1.05 + 4) {
@@ -351,7 +364,8 @@ function moverParticulas() {
     }
     const c = Math.cos(p.fi), s = Math.sin(p.fi);
     p.x = cx + p.r * c; p.y = 360 + p.r * s;
-    p.vx = -s * giro - c * caida + tiron; p.vy = c * giro - s * caida;
+    p.giro = giro; p.caida = caida;
+    p.vx = -s * giro - c * caida + (modo === 'ida' ? viaje : 0); p.vy = c * giro - s * caida;
   }
 }
 
@@ -447,11 +461,11 @@ vec3 trenza(float v,float a,float t,float finos){
   float corte=smoothstep(-.02,.08,v)*(1.-smoothstep(.75,1.1,v));
   // Cordones gruesos en diagonal, con huecos oscuros entre medio.
   float b=a+v*.62, q=n3(vec3(cos(b)*finos*.32,sin(b)*finos*.32,t*2.)), g=n3(vec3(cos(b)*finos*.9,sin(b)*finos*.9,v*1.5+t*2.));
-  float hilo=smoothstep(.40,.70,q*.62+g*.42);
-  vec3 c=(rgb(130.,58.,20.)*.5+rgb(255.,140.,48.)*.85*hilo+rgb(255.,200.,100.)*.75*hilo*hilo)*corte;
+  float hilo=smoothstep(.37,.68,q*.62+g*.41);
+  vec3 c=(rgb(130.,58.,20.)*.5+rgb(255.,140.,48.)*.72*hilo+rgb(255.,190.,92.)*.42*hilo*hilo)*corte;
   float o1=.05+.05*sin(a*7.+t*5.), o2=.2+.13*sin(a*5.-t*4.+1.), r1=smoothstep(.25,.6,q);
-  c+=rgb(255.,190.,92.)*(1.35*exp(-pow((v-o1)/.10,2.))*(.35+.9*hilo)+.8*exp(-pow((v-o2)/.05,2.))*r1);
-  c+=rgb(210.,90.,30.)*.35*exp(-abs(v)*5.);
+  c+=rgb(255.,190.,92.)*(1.2*exp(-pow((v-o1)/.10,2.))*(.2+1.*hilo)+.25*exp(-pow((v-o2)/.05,2.))*r1);
+  c+=rgb(210.,90.,30.)*.15*exp(-abs(v)*7.);
   return c;
 }
 
@@ -532,7 +546,7 @@ vec4 agujero(vec2 p,out float tapa){
   float sombra=1.-smoothstep(2.598-px,2.598+px*1.2,b);
   luz+=rgb(26.,14.,3.)*sombra*pasa*.8;
   float aro=exp(-pow((b-2.61)/max(.078,px*.8),2.));
-  luz+=(rgb(255.,226.,176.)*1.05*aro+rgb(255.,190.,110.)*.10*exp(-abs(b-2.62)*4.))*mix(.25,1.,pasa)*smoothstep(.1,.9,disco);
+  luz+=(rgb(255.,230.,186.)*1.6*aro+rgb(255.,190.,110.)*.10*exp(-abs(b-2.62)*4.))*mix(.25,1.,pasa)*smoothstep(.1,.9,disco);
   // Resplandor propio del disco.
   luz+=rgb(255.,132.,52.)*.33*exp(-pow(length(vec2(q.x*.97+q.y*-.22,(q.y*.97+q.x*.22))*vec2(.74,1.12)-vec2(.1,.35))/3.9,2.))*(1.-sombra)*disco*(.3+.7*pasa)*(.25+.75*smoothstep(2.9,4.2,b));
   tapa=1.-(1.-max(sombra,cae*sombra))*pasa;
@@ -542,7 +556,22 @@ vec4 agujero(vec2 p,out float tapa){
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uTam.y-gl_FragCoord.y)/uEsc+uOrigen;
   vec3 h=hueco(p);
-  float f=frente(p), m=1.-smoothstep(-2.5,2.5,f);
+  float f=frente(p);
+  // Al explotar el borde no es liso: es una corona de rayos, más tupida abajo y a la izquierda.
+  float nace=(1.-smoothstep(.68,.74,uVuelta))*step(uFrente.y,400.);
+  if(nace>0.) f+=nace*11.;
+  if(nace>0.&&f<120.&&f>-60.){
+    vec2 q=p-vec2(uFrente.x,360.); float a=atan(q.y,q.x)/TAU+.5, sesgo=(.2+.8*(.5+.5*cos(a*TAU-3.14159-1.9)))*(.25+1.3*n1(a*19.+3.));
+    for(int i=0;i<2;i++){
+      float n=i==0?150.:97., c0=a*n, id=floor(c0), z=h1(id+float(i)*211.), tri=1.-abs(fract(c0)-.5)*2.;
+      f-=nace*sesgo*(i==0?26.:46.)*(i==0?z*z:pow(z,5.))*smoothstep(0.,.9,tri)*clamp(uFrente.y/130.,.5,1.);
+    }
+  }
+  if(uFrente.y>440.&&f>-60.&&f<60.){
+    vec2 d=normalize(p-vec2(uFrente.x,360.)); float g=smoothstep(440.,530.,uFrente.y);
+    f+=g*(26.*(n3(vec3(d*9.,uOndas.w*.3))-.5)+13.*(n3(vec3(d*27.,9.-uOndas.w*.4))-.5));
+  }
+  float m=1.-smoothstep(-2.5,2.5+3.*nace,f);
   vec3 c=vec3(0.);
   if(m>0.) c+=deDia(p,h)*m;
   if(m<1.) c+=deNoche(p,h)*(1.-m);
@@ -550,7 +579,8 @@ void main(){
   if(uSol.w>0.){
     // La explosión deja el papel encendido, y después rosado.
     float l=length(p-vec2(659.,360.)), t=smoothstep(.72,.9,uVuelta);
-    c=mix(c,rgb(255.,249.,196.),m*uSol.w*(1.-t)*exp(-pow(l/210.,4.)));
+    c=mix(c,rgb(255.,249.,196.),m*uSol.w*(1.-t)*exp(-pow(l/mix(290.,210.,smoothstep(.69,.74,uVuelta)),4.)));
+    c=mix(c,mix(rgb(255.,240.,172.),rgb(255.,255.,236.),smoothstep(.3,.7,fbm(vec3(p*.055,uVuelta*9.)))),m*uSol.w*.6*(1.-smoothstep(.69,.75,uVuelta)));
     c*=mix(vec3(1.),vec3(1.11,1.025,.97),m*uSol.w*smoothstep(.70,.80,uVuelta));
   }
 
@@ -565,7 +595,8 @@ void main(){
       ch=mix(ch,rgb(255.,196.,150.),smoothstep(.03,.12,fuera)*(1.-uSol.z));
       c=mix(c,ch,halo*m);
       if(uSol.z>.3) c=mix(c,rgb(255.,253.,232.),.75*smoothstep(.55,1.,uSol.z)*exp(-fuera/.16)*m);
-      float dentro=(1.-smoothstep(1.-px,1.+px*.6+.03*smoothstep(.5,1.,uSol.z),l))*m;
+      float dentro=(1.-smoothstep(1.-px-.7*(1.-smoothstep(.69,.735,uVuelta)),1.+px*.6+.03*smoothstep(.5,1.,uSol.z)+.5*(1.-smoothstep(.69,.735,uVuelta)),l))*m;
+      dentro*=mix(.35,1.,smoothstep(.69,.725,uVuelta));
       if(dentro>0.) c=mix(c,superficieSol(q*min(1.,.9995/max(l,1e-3)),uSol.y,uSol.z),dentro);
     }
   }
@@ -573,6 +604,8 @@ void main(){
   // Fuego en el borde entre el día y la noche.
   if(uFrente.z>0.&&uFrente.y>0.&&f>-90.&&f<700.){
     vec2 q=p-vec2(uFrente.x,360.); float a=atan(q.y,q.x), R=uFrente.y, esc=clamp(R/210.,.75,2.3)*(1.+.35*smoothstep(420.,540.,R)), u=f/esc;
+    // De lejos el fuego es más macizo y el papel quemado, más desparejo.
+    float gran=smoothstep(440.,530.,R)*step(1.3,uVuelta);
     float T=uOndas.w*.12, k=0., gr=clamp(R/95.,1.6,4.2);
     vec2 dir=vec2(cos(a),sin(a));
     // Tres lenguas que se cruzan, como una soga, y se cortan a lo largo.
@@ -582,13 +615,17 @@ void main(){
       float an=2.5+12.*smoothstep(.2,.85,n2*.75+.25*(.5+.5*cos(fase+fi*2.+1.)))*smoothstep(.25,.7,n);
       // Cada lengua se corta y vuelve a aparecer: el borde es una fila de llamas, no una cinta.
       float corte=smoothstep(.34,.72,n3(vec3(dir*(gr*1.9+fi*.7),fi*9.+T*.7)));
-      k+=exp(-pow((u-cen)/(an*(.3+.8*corte)),2.))*corte*1.15;
+      corte=mix(corte,smoothstep(.28,.66,n),gran*.7);
+      k+=exp(-pow((u-cen)/(an*(.3+.8*corte)),2.))*corte*(1.15+.1*gran);
     }
+    k*=mix(1.,smoothstep(-16.,2.,u),gran);
+    // Al entrar en pantalla, en la ida, la llama más gruesa viene arriba.
+    k*=1.-.6*smoothstep(470.,540.,R)*sin(a)*step(1.3,uVuelta);
     vec3 fuego=vec3(0.);
     fuego+=rgb(255.,100.,20.)*1.7*(min(k,1.6)+.22*exp(-pow((u-3.)/8.,2.)));
     fuego+=rgb(255.,205.,100.)*1.35*pow(min(k,1.4),2.8);
     fuego+=rgb(200.,85.,36.)*.55*exp(-abs(u-2.)/15.);
-    float luzF=uFrente.z;
+    float luzF=uFrente.z*mix(.4,1.,smoothstep(.67,.76,uVuelta));
     vec3 noche=fuego+rgb(150.,62.,18.)*.34*exp(-max(u,0.)/42.);
     // Papel quemado: una franja marrón oscura del lado de la noche.
     c=mix(c,rgb(74.,40.,38.),.72*exp(-max(f,0.)/105.)*(1.-m)*luzF);
@@ -596,28 +633,32 @@ void main(){
     // Sobre el papel la luz no se suma: tiñe.
     float t1=1.-exp(-1.6*(k+.12*exp(-pow((u+2.)/7.,2.))));
     vec3 dia=mix(c,mix(rgb(250.,150.,70.),rgb(255.,240.,165.),clamp(k,0.,1.)),t1);
-    dia=mix(dia,rgb(236.,188.,158.),.55*exp(-pow((u+5.)/9.,2.))*(1.-t1));
+    dia=mix(dia,rgb(236.,188.,158.),.55*(1.-.7*gran)*exp(-pow((u+5.)/9.,2.))*(1.-t1));
     dia=mix(dia,mix(rgb(252.,176.,96.),rgb(255.,228.,190.),smoothstep(.25,.75,fbm(vec3(p*.045,T)))),(1.-smoothstep(80.,170.,R))*(.35+.6*exp(-max(-f,0.)/20.))*(1.-t1));
     c=mix(c,mix(sumar(c,noche),dia,m),luzF);
   }
+
+  // Entre la soga y el papel se ve el interior del casco, marrón, y no la noche.
+  if(uAro.y>0.&&uVuelta<.9) c=mix(c,rgb(126.,68.,42.),.9*(1.-m)*smoothstep(.635,.655,uVuelta)*(1.-smoothstep(.695,.75,uVuelta))*(1.-smoothstep(.90,.96,length(p-vec2(659.,360.))/uAro.x)));
 
   // Aros de la explosión: uno trenzado casi de frente, y otro fino e inclinado que lo cruza.
   if(uAro.y>0.){
     vec2 q=p-vec2(659.,360.); float R=uAro.x, tarde=smoothstep(330.,560.,R), T=uVuelta;
     float a=atan(q.y,q.x), ancho=mix(.27,.12,tarde)*R, v=(R*(1.+.012*sin(a*3.+1.))-length(q))/ancho;
-    vec3 x=trenza(v,a,T,19.)*mix(1.,.55,tarde);
+    vec3 x=trenza(v,a,T,17.)*mix(1.,.55,tarde);
+    x+=rgb(246.,150.,78.)*.9*(1.-smoothstep(.632,.662,T))*smoothstep(-.02,.06,v)*(1.-smoothstep(1.1,1.6,v));
     const float in_=.30; vec2 w=mat2(cos(in_),-sin(in_),sin(in_),cos(in_))*q; w.y/=.27;
     float A=R*mix(1.12,1.235,smoothstep(150.,230.,R)), l=length(w), a2=atan(w.y,w.x), grueso=mix(.15,.09,tarde)*A;
     float v2=(A-l)/grueso, punta=pow(abs(cos(a2)),3.);
     vec3 y=trenza(v2,a2,T+3.,15.)*mix(.12,1.,punta);
     float linea=abs(l-A)*mix(.29,1.,punta); 
     y+=rgb(255.,222.,150.)*exp(-pow(linea/mix(3.4+R*.009,2.2+R*.003,tarde),2.))*1.0;
-    float ld=mix(1.,.0,m);
-    vec3 luz=(x*mix(1.,.16,m)*(1.-.85*smoothstep(.84,.93,uVuelta))+y)*uAro.y;
+    y*=1.-.45*(1.-smoothstep(.63,.68,T));
+    vec3 luz=(x*mix(1.,.16,m)*(1.-.85*smoothstep(.84,.93,uVuelta))+y*mix(1.,smoothstep(.695,.74,uVuelta),m))*uAro.y;
     luz+=rgb(255.,220.,150.)*.75*exp(-pow((length(q)-R*.985)/7.,2.))*smoothstep(.84,.93,uVuelta)*uAro.y;
     vec3 sumada=sumar(c,luz*1.15);
     float q1=1.-exp(-1.5*max(luz.r,max(luz.g,luz.b))*mix(1.,1.7,smoothstep(.82,.95,uVuelta)));
-    vec3 tenida=mix(c,mix(mix(rgb(178.,96.,52.),rgb(255.,240.,190.),clamp(luz.g*1.5,0.,1.)),rgb(255.,246.,212.),smoothstep(.82,.95,uVuelta)),q1*.9);
+    vec3 tenida=mix(c,mix(mix(rgb(178.,96.,52.),rgb(255.,240.,190.),clamp(luz.g*1.5,0.,1.)),rgb(255.,246.,212.),smoothstep(.72,.82,uVuelta)),q1*.9);
     c=mix(sumada,tenida,m);
   }
 
@@ -626,17 +667,17 @@ void main(){
   if(uVuelta<1.2&&uDestello>0.){
     float l=length((p-vec2(cxd,360.)));
     float n=uDestello, R=88.*n;
-    float bola=smoothstep(.60,.625,uVuelta)*(1.-smoothstep(.65,.70,uVuelta));
-    vec3 g=rgb(255.,210.,122.)*3.2*bola*exp(-pow(l/(uAro.x*.86),6.))+rgb(255.,176.,84.)*.7*bola*exp(-max(l-uAro.x*.8,0.)/62.)
-      +(rgb(255.,196.,112.)*3.9*n*n*exp(-pow(l/(R*.56+20.),2.)*.95)+rgb(255.,186.,92.)*1.9*n*exp(-l/(R*.5+34.)))*smoothstep(.50,.555,uVuelta)+(rgb(255.,186.,92.)*5.*n*exp(-pow(length((p-vec2(cxd-50.,356.))*vec2(.8,1.1))/32.,2.))*smoothstep(.40,.5,uVuelta)
-        +rgb(255.,186.,92.)*10.*n*exp(-pow((l-uAgujero.y*1.12)/8.,2.))*smoothstep(.26,.39,uVuelta)
-        +rgb(255.,180.,100.)*1.9*n*exp(-length((p-vec2(cxd-20.,360.))*vec2(.85,1.1))/92.)*smoothstep(.34,.5,uVuelta))*(1.-smoothstep(.54,.575,uVuelta))+rgb(255.,140.,80.)*.22*smoothstep(.48,.57,uVuelta)*min(n*1.5,1.)*exp(-l/420.);
+    float bola=smoothstep(.60,.625,uVuelta)*(1.-smoothstep(.635,.672,uVuelta));
+    vec3 g=rgb(255.,206.,120.)*2.5*bola*exp(-pow(l/(uAro.x*.62),5.))+rgb(255.,176.,84.)*.62*bola*smoothstep(.94,1.02,l/uAro.x)*exp(-max(l-uAro.x*.95,0.)/46.)
+      +(rgb(255.,196.,112.)*3.9*n*n*exp(-pow(l/(R*.56+20.),2.)*.95)+rgb(255.,186.,92.)*1.9*n*exp(-l/(R*.5+34.)))*smoothstep(.50,.555,uVuelta)+(rgb(255.,200.,112.)*6.*n*exp(-pow(length((p-vec2(cxd-42.,354.))*vec2(.5,1.25))/34.,2.))*smoothstep(.40,.5,uVuelta)
+        +rgb(255.,180.,86.)*10.*n*exp(-pow((l-uAgujero.y*1.12-2.)/6.,2.))*smoothstep(.26,.39,uVuelta)
+        +rgb(255.,176.,104.)*2.3*n*exp(-length((p-vec2(cxd-20.,360.))*vec2(.85,1.1))/108.)*smoothstep(.34,.5,uVuelta))*(1.-smoothstep(.54,.575,uVuelta))+rgb(255.,140.,80.)*.24*smoothstep(.53,.58,uVuelta)*min(n*1.5,1.)*exp(-l/420.);
     g*=mix(1.,.0,m*smoothstep(.66,.72,uVuelta))*(1.-.75*smoothstep(.62,.68,uVuelta));
     c=sumar(c,g);
-    if(uVuelta>.62) c=sumar(c,rgb(255.,216.,120.)*1.*max(0.,n-.1)*exp(-pow(l/125.,4.)));
+    if(uVuelta>.62) c=sumar(c,rgb(255.,216.,120.)*mix(1.,2.4,smoothstep(.72,.78,uVuelta))*max(0.,n-.1)*exp(-pow(l/mix(92.,125.,smoothstep(.63,.68,uVuelta)),4.)));
   } else if(uDestello>0.){
     float l=length(p-vec2(uSol.y>1.?uSol.x:uAgujero.x,360.));
-    c=mix(c,rgb(255.,253.,238.),m*uDestello*min(1.,1.25*exp(-pow(l/205.,2.)*1.1)));
+    c=mix(c,rgb(255.,253.,238.),m*uDestello*min(1.,1.2*exp(-pow(l/205.,2.)*1.1)));
     // El agujero recién nacido es apenas un aro dorado en medio de la luz.
     if(uAgujero.y>1.) c=mix(c,rgb(246.,216.,140.),.8*uDestello*exp(-pow((l-uAgujero.y)/1.8,2.)));
   }
@@ -652,10 +693,13 @@ void main(){
       c*=1.-lente*.42*(1.-smoothstep(1.04,1.24,b));
       c=mix(c,rgb(255.,250.,236.),.8*lente*exp(-pow((b-1.36)/.13,2.)));
       // Antes de la explosión el resplandor tapa el disco y solo queda el hueco del centro.
-      if(uVuelta<.62) tapa*=mix(1.,1.-smoothstep(.85,1.1,b),smoothstep(.38,.46,uVuelta))*(1.-smoothstep(.53,.548,uVuelta));
-      float velo=.93*smoothstep(.45,.53,uVuelta)*step(uVuelta,.62);
-      c=mix(sumar(c*(1.-tapa),g.rgb*1.25),detras,max(velo,1.-uAgujero.w));
-      c=mix(c,rgb(188.,146.,84.),.7*velo*(1.-smoothstep(.525,.548,uVuelta))*exp(-pow(b/.62,2.)));
+      if(uVuelta<.62) tapa*=mix(1.,1.-smoothstep(.85,1.1,b),smoothstep(.44,.53,uVuelta))*(1.-smoothstep(.53,.548,uVuelta));
+      float cerca=(1.-smoothstep(.55,.575,uVuelta))*smoothstep(.46,.52,uVuelta);
+      float velo=.9*smoothstep(.47,.52,uVuelta)*step(uVuelta,.62);
+      c=mix(sumar(c*(1.-tapa),g.rgb*(1.25+.9*smoothstep(.12,.35,uVuelta)*step(uVuelta,.62))),detras,max(velo,1.-uAgujero.w));
+      c=mix(c,rgb(172.,128.,72.),.75*velo*(1.-smoothstep(.525,.548,uVuelta))*exp(-pow(b/.7,4.)));
+      // Justo antes de la explosión el aro y el disco se queman en una sola mancha crema, estirada hacia la derecha.
+      if(uVuelta<.62) c=sumar(c,rgb(255.,206.,134.)*cerca*(2.2*exp(-pow((b-1.35)/.42,2.))+2.6*exp(-pow(length((q/uAgujero.y-vec2(1.7,.35))*vec2(.75,1.5)),2.))));
     }
   }
   c+=(h1(dot(gl_FragCoord.xy,vec2(.0713,.1137)))-.5)/255.;
@@ -665,23 +709,25 @@ void main(){
 const PART_V = `${COMUN}
 layout(location=0) in vec2 aEsq; layout(location=1) in vec4 aPos; layout(location=2) in vec4 aDato; layout(location=3) in vec4 aTono;
 uniform vec2 uTam, uOrigen; uniform float uEsc;
-out vec2 vL; out vec4 vTono; flat out vec4 vD; flat out vec2 vDir; flat out float vDia, vLuz;
+out vec2 vR; out vec4 vTono; flat out vec4 vD; flat out vec2 vDir; flat out float vDia, vLuz;
 void main(){
   vec2 cab=aPos.xy, cola=aPos.zw, s=cab-cola; float l=length(s); vec2 d=l>.05?s/l:vec2(1.,0.), n=vec2(-d.y,d.x);
-  float r=max(aDato.x,.42/uEsc), dia=1.-smoothstep(-6.,6.,frente(cab)), M=r*3.+5.;
+  float r=max(aDato.x,.42/uEsc), dia=1.-smoothstep(-6.,6.,frente(cab)), M=r*3.+5.+abs(aDato.z);
   vec2 q=vec2(aEsq.x*(l*.5+M),aEsq.y*M), w=(cab+cola)*.5+d*q.x+n*q.y;
-  vL=q; vD=vec4(l*.5,r,aDato.y,aDato.z); vTono=aTono; vDir=d; vLuz=step(1.5,aDato.w); vDia=dia;
+  vR=q; vD=vec4(l*.5,r,aDato.y,aDato.z); vTono=aTono; vDir=d; vLuz=step(1.5,aDato.w); vDia=dia;
   float ver=aDato.w<.5&&dia>.5?0.:1.; // el polvo es solo de la noche
   vec2 pix=(w-uOrigen)*uEsc/uTam*2.-1.; gl_Position=ver>.5?vec4(pix.x,-pix.y,0.,1.):vec4(3.,3.,0.,1.);
 }`;
 const PART_F = `#version 300 es
 precision highp float;
 uniform float uEsc;
-in vec2 vL; in vec4 vTono; flat in vec4 vD; flat in vec2 vDir; flat in float vDia, vLuz; out vec4 color;
+in vec2 vR; in vec4 vTono; flat in vec4 vD; flat in vec2 vDir; flat in float vDia, vLuz; out vec4 color;
 /* Trazo que se afina hacia la cola. */
 float trazo(vec2 q,float l,float r,float fin){ float u=clamp((q.x+l)/max(2.*l,1e-3),0.,1.); float x=clamp(q.x,-l,l); return length(q-vec2(x,0.))-r*mix(1.,mix(fin,1.,u),smoothstep(1.,4.,l)); }
 void main(){
   float l=vD.x,r=vD.y,luz=vD.z,px=.7/uEsc;
+  // Las estelas largas se curvan: vD.w es cuánto se aparta el medio de la línea recta.
+  vec2 vL=vR; if(vD.w!=0.) vL.y-=vD.w*(1.-min(1.,vR.x*vR.x/max(l*l,1.)));
   vec4 a=vec4(0.),b=vec4(0.);
   if(vDia>0.){
     // Grano con volumen: brillo arriba a la izquierda, canto oscuro y sombra propia.
@@ -757,34 +803,45 @@ function medir() {
   crearParticulas();
 }
 
-function poner(x, y, xa, ya, tam, luz, r, g, b, esGrano) {
+function poner(x, y, xa, ya, tam, luz, r, g, b, esGrano, comba = 0) {
   if (luz <= .004) return;
   const m = 60;
   if ((x < vista.x0 - m && xa < vista.x0 - m) || (x > vista.x1 + m && xa > vista.x1 + m) || (y < vista.y0 - m && ya < vista.y0 - m) || (y > vista.y1 + m && ya > vista.y1 + m)) return;
-  datos.set([x, y, xa, ya, tam, luz, 0, esGrano, r, g, b, 1], cantidad * 12);
+  datos.set([x, y, xa, ya, tam, luz, comba, esGrano, r, g, b, 1], cantidad * 12);
   cantidad++;
 }
 
 function juntarParticulas(v) {
-  const total = granos.length + polvo.length + estallido.length;
+  const total = granos.length + polvo.length + estallido.length + puas.length;
   if (datos.length < total * 12) datos = new Float32Array(total * 12);
   cantidad = 0;
   const { modo, t } = e, vuelta = modo === 'vuelta';
   // Polvo de la noche.
   const hayPolvo = modo === 'noche' || (modo === 'ida' && t > .32) || (vuelta && t < .605);
   if (hayPolvo) {
-    const sale = salidaPolvo(), exp = vuelta ? mezcla(.016, .033, rampa(.08, .5, t)) : mezcla(.03, .0105, modo === 'ida' ? 1 - .3 * rampa(.72, .86, t) * (1 - rampa(1.0, 1.4, t)) : 1);
-    const apuro = vuelta ? rampa(.05, .3, t) : 0, borde = vuelta ? 1 - rampa(.535, .575, t) : 1;
+    const sale = salidaPolvo(), exp = vuelta ? mezcla(.016, .033, rampa(.08, .5, t)) : mezcla(.023, .0105, modo === 'ida' ? 1 - .3 * rampa(.72, .86, t) * (1 - rampa(1.0, 1.4, t)) : 1);
+    const apuro = vuelta ? rampa(.04, .24, t) : 0, borde = vuelta ? 1 - rampa(.535, .575, t) : 1;
     for (const p of polvo) {
       if (vuelta && p.r < v.r * 1.3) continue;
       const cerca = vuelta ? mezcla(rampa(60, 330, p.r), 1, rampa(.12, .32, t)) : rampa(60, 330, p.r);
-      const nace = Math.min(1, p.vida), k = p.luz * (vuelta ? 1 - .35 * Math.exp(-(((t - .08) / .07) ** 2)) : 1) * nace * sale * borde * (.12 + .78 * cerca) * mezcla(1, (.4 + .75 * Math.exp(-((p.r / 330) ** 2))) * (.8 + .42 * Math.cos(p.fi + 2.5) * p.tibio), apuro) * mezcla(1, p.oro ? 1.2 : mezcla(1.6, 2.1, rampa(.42, .5, t)), apuro);
-      const [r, g, b] = p.oro ? [1, .72, .36] : [mezcla(.70, 1, apuro), mezcla(.68, .85 - .14 * p.tibio, apuro), mezcla(.70, .58 - .22 * p.tibio, apuro)];
+      const nace = Math.min(1, p.vida), k = p.luz * (vuelta ? 1 + .1 * Math.exp(-(((t - .08) / .07) ** 2)) : 1) * nace * sale * borde * (.12 + .78 * cerca) * mezcla(1, (.4 + .75 * Math.exp(-((p.r / 330) ** 2))) * (.8 + .25 * Math.cos(p.fi + 2.5) * p.tibio), apuro) * mezcla(1, p.oro ? 1.2 : mezcla(1.6, 2.1, rampa(.42, .5, t)), apuro);
+      const [r, g, b] = p.oro ? [1, .72, .36] : [mezcla(.78, 1, apuro), mezcla(.68, .85 - .14 * p.tibio, apuro), mezcla(.58, .58 - .22 * p.tibio, apuro)];
       // En reposo cada mota apunta un poco para su lado, y las doradas son manchas redondas.
       const largo0 = exp * (p.oro ? mezcla(.25, 1, apuro) : (.6 + .7 * p.vida0) * (vuelta ? 1 - .42 * Math.exp(-(((t - .08) / .07) ** 2)) - .45 * rampa(.44, .52, t) : 1)), giro = (p.vida0 - .5) * mezcla(1.5, .5, vuelta ? rampa(0, .06, t) : 0) * (1 - apuro), cg = Math.cos(giro), sg = Math.sin(giro);
       // Cerca del agujero también son rayas, no puntos.
       const minimo = apuro * (p.oro ? 20 : 14 + 30 * p.vida0), largo = Math.max(largo0, minimo / (Math.hypot(p.vx, p.vy) + 1));
-      const lag = vuelta ? 62 * rampa(.36, .5, t) * Math.min(1, p.r / 260) : 0, px = p.x - lag;
+      if (vuelta && t > .05) {
+        // Estela de verdad: por dónde pasó la mota, contando que el agujero también se movía.
+        const ex = Math.max((.013 + .009 * p.vida0) * (p.oro ? 1.15 : 1), mezcla(6, 16, rampa(.07, .24, t)) / (Math.hypot(p.vx, p.vy) + 1));
+        const atras = (h) => { const r = p.r + p.caida * h, f = p.fi - p.giro / Math.max(p.r, 40) * h * .92, cx = v.x - (C.vuelta.x(t) - C.vuelta.x(t - h)); return [cx + r * Math.cos(f), 360 + r * Math.sin(f)]; };
+        const [xa, ya] = atras(ex), [xm, ym] = atras(ex / 2), dx = p.x - xa, dy = p.y - ya, l = Math.hypot(dx, dy) + .01;
+        const comba = (-(xm - (p.x + xa) / 2) * dy + (ym - (p.y + ya) / 2) * dx) / l;
+        // En reposo muchas motas casi no se ven; al caer se encienden todas.
+        const enciende = p.oro ? 1 : mezcla(1, Math.max(p.luz, .16 + .42 * p.vida0) / p.luz, rampa(.08, .3, t));
+        poner(p.x, p.y, xa, ya, p.tam * mezcla(1, p.oro ? mezcla(.8, 1.1, rampa(.12, .28, t)) - .3 * rampa(.42, .5, t) : .55 + .3 * p.tibio, apuro), k * enciende * (p.oro ? mezcla(.7, 1.4, rampa(.1, .28, t)) : .8 * (.45 + .8 * p.vida0)), r, g, b, 0, comba * .5);
+        continue;
+      }
+      const px = p.x;
       poner(px, p.y, px - (p.vx * cg - p.vy * sg) * largo, p.y - (p.vx * sg + p.vy * cg) * largo, p.tam * mezcla(1, p.oro ? mezcla(1.25, .75, rampa(.44, .5, t)) : .42 + .4 * p.tibio, apuro), k * mezcla(1, p.oro ? 1 : .35 + .9 * p.vida0, apuro), r, g, b, 0);
     }
   }
@@ -795,9 +852,10 @@ function juntarParticulas(v) {
       if (!g.vivo) continue;
       let x = g.x, y = g.y, xa = x, ya = y, luz = 1, tam = g.tam, oro = 0;
       if (granosModo === 'cayendo') {
-        const ex = mezcla(.024, .036, rampa(.74, .88, ti)) + .013 * rampa(.95, 1.25, ti); xa = x - g.vx * ex; ya = y - g.vy * ex;
+        // Ninguna estela queda más corta que un trazo, aunque la chispa vaya lenta.
+        const ex = Math.max(mezcla(.018, .024, rampa(.78, .88, ti)) + .022 * rampa(1.1, 1.35, ti) + .016 * rampa(1.45, 1.7, ti), rampa(.88, 1.0, ti) * 26 / (Math.hypot(g.vx, g.vy) + 1)); xa = x - g.vx * ex; ya = y - g.vy * ex;
         oro = rampa(0, 250, Math.hypot(g.vx, g.vy));
-        tam *= mezcla(1, mezcla(.8, .42 + .95 / tam, claro), oro);
+        tam *= mezcla(1, mezcla(.8, .3 + .72 / tam, claro), oro);
         // De noche la mitad casi no se ve: solo brillan las que van a llegar al agujero.
         // Las que todavía no se soltaron se apagan cuando el fuego les pasa por encima.
         if (modo === 'ida' && v.frenteR > 0 && Math.hypot(x - v.x, y - 360) > v.frenteR) luz = mezcla(.2, 1, oro);
@@ -807,7 +865,7 @@ function juntarParticulas(v) {
       } else if (granosModo === 'volviendo') {
         const tv = modo === 'vuelta' ? t : e.tVuelta;
         [x, y] = regreso(g, tv); [xa, ya] = regreso(g, tv - mezcla(.022, .034, rampa(.85, 1.1, tv)));
-        oro = rampa(0, 1.6, Math.hypot(x - xa, y - ya)); tam *= mezcla(1, .74, oro);
+        oro = rampa(0, 1.6, Math.hypot(x - xa, y - ya)); tam *= mezcla(1, .95, oro);
         luz = rampa(.69, .77, tv) * mezcla(1, .85, oro) * (vuelta ? rampa(v.solR * .95, v.solR * 1.15, Math.hypot(x - DIA_X, y - 360)) : 1);
       }
       // De dorado a cobre. En vuelo se ponen más amarillos; al caer al agujero, casi blancos.
@@ -817,17 +875,29 @@ function juntarParticulas(v) {
       // Recién salidos de la explosión son casi luz.
       if (vuelta && granosModo === 'volviendo') { const q = (1 - rampa(.8, 1.05, t)) * (g.pronto2 ? 1 : .45); r = mezcla(r, 1, q); gg = mezcla(gg, .95, q); b = mezcla(b, .66, q); }
       if (claro > 0) { r = mezcla(r, 1, claro); gg = mezcla(gg, .96, claro); b = mezcla(b, .80, claro); }
-      poner(x, y, xa, ya, tam, luz, r, gg, b, vuelta && granosModo === 'volviendo' && t < .86 && g.pronto2 ? 2 : 1);
+      poner(x, y, xa, ya, tam, luz, r, gg, b, vuelta && granosModo === 'volviendo' && t < .86 ? 2 : 1);
+    }
+  }
+  // Púas: rayos que asoman por el borde de la bola mientras se abre.
+  if (vuelta && t > .635 && t < .79 && v.frenteR > 0) {
+    const f = contorno('vuelta', t), sale = 1 - rampa(.72, .79, t);
+    for (const p of puas) {
+      let k = 1;
+      for (let i = 0; i < 6; i++) k += f[2 * i] * Math.cos((i + 1) * p.fi) + f[2 * i + 1] * Math.sin((i + 1) * p.fi);
+      const r = v.frenteR * k * p.lejos, largo = p.largo * Math.min(1, v.frenteR / 170), c = Math.cos(p.fi), s = Math.sin(p.fi), gi = p.torcido * largo;
+      poner(DIA_X + (r + largo * .6) * c, 360 + (r + largo * .6) * s, DIA_X + (r - largo * .4) * c - s * gi, 360 + (r - largo * .4) * s + c * gi, p.tam, sale * p.luz, 1, .95, .74, 2);
     }
   }
   // Chispas de la explosión: rectas, blancas y cortas.
   if (e.tVuelta > .6 && e.tVuelta < 1 && vuelta) {
     for (const s of estallido) {
       const u = (t - s.nace) / s.vida; if (u <= 0 || u >= 1) continue;
-      const en = (k) => { const q = 1 - (1 - limitar(k)) ** 2.4, r = 18 + 70 * s.r0 + s.alcance * q * .76, f = s.fi - .16 * (1 - q); return [DIA_X + r * Math.cos(f), 360 + r * Math.sin(f)]; };
-      const [x, y] = en(u), [xa, ya] = en(Math.max(0, u - .017 / s.vida));
+      const en = (k) => { const q = 1 - (1 - limitar(k)) ** 2.4, r = 18 + 70 * s.r0 + s.alcance * q * mezcla(.76, .95, rampa(.7, .8, t)), f = s.fi - .16 * (1 - q); return [DIA_X + r * Math.cos(f), 360 + r * Math.sin(f)]; };
+      const [x, y] = en(u), [xa, ya] = en(Math.max(0, u - mezcla(.017, .03, rampa(.7, .78, t)) / s.vida));
       const lejos = t > .72 ? rampa(v.solR * .95, v.solR * 1.12, Math.hypot(xa - DIA_X, ya - 360)) : 1;
-      poner(x, y, xa, ya, s.tam, lejos * (1 - rampa(.55, 1, u)), 1, mezcla(.96, .84, u), mezcla(.78, .42, u), 2);
+      // Adentro de la bola apenas se notan; afuera son rayos blancos.
+      const adentro = v.frenteR > 0 && t < .72 ? 1 - rampa(.8, 1.02, Math.hypot(x - DIA_X, y - 360) / v.frenteR) : 0;
+      poner(x, y, xa, ya, s.tam * mezcla(1, 1.55, rampa(.7, .78, t)), lejos * mezcla(1, .16, adentro) * (1 - rampa(.55, 1, u)), 1, mezcla(.96, .88, u), mezcla(.78, .52, u), 2);
     }
   }
 }
