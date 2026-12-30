@@ -10,6 +10,15 @@ Las fibras responden al mouse y al dedo. Los datos son de ejemplo, no son medici
 - **Cambiar la hora.** Se arrastra la luz del anillo, se toca otro punto o se usan los botones. La luz de la esfera llega desde esa hora.
 - **Reproducir el día.** Arranca solo y pasa las 24 horas en 20 segundos. Se detiene al elegir una hora o un consumo; mover las fibras no lo frena.
 
+- **Apagar y prender consumos.** Las fibras se retraen y la página dice cuántos kWh se ahorran en el día.
+- **Mover la carga del auto.** Se elige a qué hora empieza. La energía del día no cambia, pero sí el pico.
+
+## El desafío
+
+La casa arranca con un pico de 4,7 kW a las 20, cuando coinciden el auto, la cocina y la calefacción.
+Hay que bajarlo a 3 kW sin apagar nada. La línea punteada del anillo marca esa meta.
+Se logra si el auto empieza a cargar entre las 22 y las 2, o a las 13.
+
 ## Cómo se lee
 
 - **Ancho de cada porción:** qué parte del consumo de ese momento le toca.
@@ -40,7 +49,7 @@ Los textos son HTML encima del lienzo. Si el equipo no llega a un ritmo fluido, 
 - `src/anillo.js`: el anillo de 24 horas y la luz de cada momento.
 - `src/geometria.js`: ángulos, porciones y separación de los textos.
 - `src/fibras.js`: shaders y dibujo.
-- `src/main.js`: estado, interacción y tamaño de pantalla.
+- `src/main.js`: estado, interacción, desafío y tamaño de pantalla.
 
 Con `?rec` el reloj no corre: `window.__render(t)` dibuja el segundo `t`: 2 de apertura y después el día, desde las 7. El mismo `t` da siempre el mismo dibujo. `?rec&q=2` dibuja al doble de resolución.
 

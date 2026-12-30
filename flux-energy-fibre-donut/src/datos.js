@@ -9,18 +9,24 @@ export const DIA = [
 ];
 export const COLORES = [[1, .86, .70], [.62, .82, 1], [.92, .95, 1], [1, .74, .52], [.45, .60, 1]];
 
+export const AUTO = 1, INICIO_AUTO = 19;
+
+/** El día con los cambios de la persona: qué está encendido y a qué hora empieza a cargar el auto. */
+export const armarDia = (encendido, inicioAuto) => DIA.map((d, i) => d.map((_, h) =>
+  !encendido[i] ? 0 : i === AUTO ? d[(h - inicioAuto + INICIO_AUTO + 24) % 24] : d[h]));
+
 const vuelta = h => ((h % 24) + 24) % 24;
 
 /** kW de cada consumo a la hora h. Entre horas en punto, en línea recta. */
-export function potencia(h) {
+export function potencia(h, dia = DIA) {
   h = vuelta(h);
   const i = Math.floor(h), f = h - i;
-  return DIA.map(d => d[i] + (d[(i + 1) % 24] - d[i]) * f);
+  return dia.map(d => d[i] + (d[(i + 1) % 24] - d[i]) * f);
 }
 /** kWh de cada consumo desde las 0:00 hasta h: el área debajo de esas mismas rectas. */
-export function acumulado(h) {
+export function acumulado(h, dia = DIA) {
   const n = Math.floor(h), f = h - n;
-  return DIA.map(d => {
+  return dia.map(d => {
     let e = 0;
     for (let i = 0; i < n; i++) e += (d[i] + d[(i + 1) % 24]) / 2;
     if (f > 0) { const a = d[n % 24], b = d[(n + 1) % 24]; e += f * (a + a + (b - a) * f) / 2; }
@@ -28,8 +34,12 @@ export function acumulado(h) {
   });
 }
 export const sumar = v => v.reduce((a, b) => a + b, 0);
-export const PICO = Math.max(...DIA[0].map((_, h) => sumar(potencia(h))));
-export const KWH_DIA = acumulado(24);
+/** El momento de mayor consumo. Entre horas el consumo va en línea recta, así que siempre cae en una hora en punto. */
+export function pico(dia) {
+  const t = dia[0].map((_, h) => sumar(potencia(h, dia))), kw = Math.max(...t);
+  return { kw, hora: t.indexOf(kw) };
+}
+export const PICO = pico(DIA).kw, META = 3;
 
 /** Bordes de cada porción, de 0 a 1. */
 export function bordes(v) {

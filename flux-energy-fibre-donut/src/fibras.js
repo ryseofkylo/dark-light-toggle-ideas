@@ -6,18 +6,18 @@ import { A0, CX, CY, RAD } from './geometria.js';
 // Así la densidad es pareja: una porción chica no se quema y una grande no queda rala.
 const TOTAL = 3600, RESERVA = 2600, TRAMOS = 14, CAMPOS = 6;
 
-const COMUN = `uniform float B[6];uniform float HV[5];uniform vec3 CL[5];uniform vec2 C;uniform vec2 R;uniform float RAD,VR,G,T,LS,PS;uniform vec2 LP[5];uniform float LV[5];uniform vec3 LC;uniform vec2 LD;uniform float TL;`;
+const COMUN = `uniform float B[6];uniform float HV[5];uniform vec3 CL[5];uniform vec2 C;uniform vec2 R;uniform float RAD,VR,G,T,LS,PS;uniform vec2 LP[5];uniform float LV[5];uniform vec3 LC;uniform vec2 LD;uniform float TL;uniform float EN[5];`;
 const VS_FIBRA = `precision highp float;attribute vec4 aS;attribute vec2 aU;${COMUN}
 uniform vec3 M;uniform vec2 MV;uniform vec3 W;uniform float DN,LG;
 varying vec3 vC;varying float vA;
 void main(){
   float u=aU.x;
-  int s=int(aS.x+.5);float a0=B[0],a1=B[1],hv=HV[0];vec3 cl=CL[0];
-  if(s==1){a0=B[1];a1=B[2];hv=HV[1];cl=CL[1];}else if(s==2){a0=B[2];a1=B[3];hv=HV[2];cl=CL[2];}else if(s==3){a0=B[3];a1=B[4];hv=HV[3];cl=CL[3];}else if(s==4){a0=B[4];a1=B[5];hv=HV[4];cl=CL[4];}
+  int s=int(aS.x+.5);float a0=B[0],a1=B[1],hv=HV[0],en=EN[0];vec3 cl=CL[0];
+  if(s==1){a0=B[1];a1=B[2];hv=HV[1];en=EN[1];cl=CL[1];}else if(s==2){a0=B[2];a1=B[3];hv=HV[2];en=EN[2];cl=CL[2];}else if(s==3){a0=B[3];a1=B[4];hv=HV[3];en=EN[3];cl=CL[3];}else if(s==4){a0=B[4];a1=B[5];hv=HV[4];en=EN[4];cl=CL[4];}
   float span=a1-a0;float cupo=span*DN;
   if(aU.y>cupo){gl_Position=vec4(2.,2.,0.,1.);gl_PointSize=0.;vC=vec3(0.);vA=0.;return;}
   float mrg=min(.008,span*.3);float f=a0+mrg+aS.y*max(span-2.*mrg,0.);
-  float len=(.38+.62*aS.z*aS.z)*(.88+.1*hv)*G*TL;
+  float len=(.38+.62*aS.z*aS.z)*(.88+.1*hv)*G*TL*en;
   float vr=VR*G;float r=vr+u*len*(.93-vr);
   float curl=(.65*sin(f*18.85+float(s)*1.3)+.5*(aS.w-.5))*.34*u*u;
   float sway=.028*sin(T*2.+aS.w*6.283)*u*u+.012*sin(T*3.+aS.z*9.)*u;
@@ -74,7 +74,7 @@ void main(){
 }`;
 
 const azar = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const UNIFORMES = ['B', 'HV', 'CL', 'C', 'R', 'RAD', 'VR', 'G', 'T', 'LS', 'PS', 'LP', 'LV', 'LC', 'LD', 'TL', 'M', 'MV', 'W', 'DN', 'LG'];
+const UNIFORMES = ['B', 'HV', 'CL', 'C', 'R', 'RAD', 'VR', 'G', 'T', 'LS', 'PS', 'LP', 'LV', 'LC', 'LD', 'TL', 'EN', 'M', 'MV', 'W', 'DN', 'LG'];
 const colores = new Float32Array(COLORES.flat());
 
 /** Devuelve { dibujar, escala } o null si el navegador no tiene WebGL. */
@@ -129,7 +129,7 @@ export function crearFibras(canvas, guardar) {
     gl.uniform2f(u.C, CX * Q, CY * Q); gl.uniform2f(u.R, 1080 * Q, 1080 * Q); gl.uniform1f(u.RAD, RAD * Q);
     gl.uniform1f(u.VR, e.VR); gl.uniform1f(u.G, e.G); gl.uniform1f(u.T, e.T); gl.uniform1f(u.LS, e.LS); gl.uniform1f(u.PS, Q);
     gl.uniform2fv(u.LP, e.LP.map(x => x * Q));
-    gl.uniform1fv(u.LV, e.LV); gl.uniform3fv(u.LC, e.luz); gl.uniform2fv(u.LD, e.haciaLuz); gl.uniform1f(u.TL, e.largo);
+    gl.uniform1fv(u.LV, e.LV); gl.uniform3fv(u.LC, e.luz); gl.uniform2fv(u.LD, e.haciaLuz); gl.uniform1f(u.TL, e.largo); gl.uniform1fv(u.EN, e.enc);
     gl.uniform3f(u.M, e.mano.x * Q, e.mano.y * Q, e.mano.fuerza); gl.uniform2f(u.MV, e.mano.vx, e.mano.vy);
     gl.uniform3f(u.W, e.onda.x * Q, e.onda.y * Q, e.onda.edad);
     gl.uniform1f(u.DN, TOTAL * densidad / RESERVA);

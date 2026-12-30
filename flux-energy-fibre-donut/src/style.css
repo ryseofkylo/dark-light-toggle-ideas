@@ -22,13 +22,14 @@ button:focus-visible{outline:2px solid #ffb25a;outline-offset:4px;border-radius:
 .labs .v{font-size:44px;line-height:48px;font-weight:300;letter-spacing:-2px;font-variant-numeric:tabular-nums}
 .labs .v small{font-size:22px;letter-spacing:-.5px;margin-left:2px;opacity:.7}
 .labs .n{margin-top:2px;font-size:max(15px,calc(13px*var(--u)));line-height:1.3;font-weight:500;color:rgba(255,255,255,.86)}
-.labs .k{font-size:max(14px,calc(12px*var(--u)));line-height:1.35;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums}
 .mid{position:absolute;left:540px;top:540px;text-align:center;pointer-events:none;white-space:nowrap}
 .mid .v{font-size:52px;line-height:56px;font-weight:300;letter-spacing:-2px;font-variant-numeric:tabular-nums}
 .mid .n{font-size:max(14px,calc(12px*var(--u)));line-height:1.3;color:rgba(255,255,255,.72)}
 .mid .k{font-size:max(13px,calc(12px*var(--u)));line-height:1.35;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums}
 .anillo{position:absolute;inset:0;width:1080px;height:1080px;overflow:visible;pointer-events:none}
 .anillo path{fill:none;stroke-width:5;stroke-linecap:round}
+.anillo .meta{fill:none;stroke:#fff;stroke-width:1.5;stroke-dasharray:3 9;opacity:.55}
+.logrado .anillo .meta{stroke:#ffb25a;opacity:1;stroke-dasharray:none}
 .anillo .dia{stroke:#2a3350}
 .anillo .pasado{stroke:#aebbdc}
 .anillo .uno{stroke:#ffb25a}
@@ -53,34 +54,76 @@ button:focus-visible{outline:2px solid #ffb25a;outline-offset:4px;border-radius:
 .hora button:focus-visible{border-radius:22px;outline-offset:0}
 .hora svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hora span{min-width:62px;text-align:center;font-size:20px;font-variant-numeric:tabular-nums}
-.lista{display:none}
 
-/* ---------- celular y tablet parada: la esfera arriba, los nombres en una lista legible ---------- */
-.compacto{display:flex;flex-direction:column;height:auto;justify-content:space-between;min-height:100dvh;padding:18px 16px 16px;overflow:visible}
+/* ---------- el desafío ---------- */
+.pico{position:absolute;right:32px;top:28px;width:230px;z-index:1;text-align:right}
+.pico p{text-wrap:balance}
+.pico .dato{font-size:14px;color:rgba(255,255,255,.72)}
+.pico b{display:block;font-size:40px;line-height:1.15;font-weight:300;letter-spacing:-1.4px;color:#fff;font-variant-numeric:tabular-nums}
+.logrado .pico b{color:#ffb25a}
+.pico button{min-height:44px;color:rgba(255,255,255,.76);text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:4px;font-size:15px}
+.pico button:hover{color:#fff;text-decoration-color:#fff}
+#verpico::before{content:"a las "}
+#reto{color:rgba(255,255,255,.86);font-size:15px}
+
+/* ---------- consumos: elegir, apagar y mover ---------- */
+.lista{position:absolute;left:32px;top:50%;width:228px;transform:translateY(-50%);z-index:1}
+.fila{display:flex;align-items:center;gap:10px}
+.elige{flex:1;min-width:0;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;text-align:left}
+.lista .k{color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+.elige:hover span:first-child{text-decoration:underline;text-underline-offset:4px}
+.elige[aria-pressed=true],.elige[aria-pressed=true] .k{color:#ffb25a}
+.apagada .elige{color:rgba(255,255,255,.6)}
+.llave{flex:none;width:44px;height:44px;display:grid;place-items:center}
+.llave i{width:38px;height:22px;border-radius:11px;background:#2a3350;position:relative;transition:background .2s}
+.llave i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:8px;background:#aebbdc;transition:transform .2s,background .2s}
+.llave[aria-checked=true] i{background:#eaf2ff}
+.llave[aria-checked=true] i::after{transform:translateX(16px);background:#01030a}
+.carga{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px;border-radius:22px;background:#0b1a3a;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.carga button{width:44px;height:44px;border-radius:22px;display:grid;place-items:center}
+.carga button:hover:not(:disabled){background:rgba(234,242,255,.14)}
+.carga button:focus-visible{border-radius:22px;outline-offset:0}
+.carga button:disabled{opacity:.35;cursor:default}
+.carga svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- celular y tablet: la esfera arriba y los controles debajo ---------- */
+.compacto{display:flex;flex-direction:column;height:auto;min-height:100dvh;padding:16px 16px 14px;overflow:visible;justify-content:space-between}
 body:has(.compacto){overflow:hidden auto}
-.compacto>*{position:static;max-width:none}
+.compacto>*{position:static;max-width:none;width:auto;transform:none}
 .compacto .intro{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .compacto .intro h1{font-size:22px}
 .compacto .intro p{margin:0;white-space:nowrap}
-.compacto .orbe{position:relative;flex:1 1 auto;min-height:240px;max-height:min(100vw,900px);margin:8px -16px}
-.compacto .labs button{pointer-events:none;visibility:hidden}
+.compacto .pico{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 18px;align-items:center;text-align:left;margin-top:8px;min-height:66px}
+.compacto .pico .dato{font-size:13px;line-height:1.3;white-space:nowrap}
+.compacto .pico b{font-size:28px}
+.compacto #verpico{display:none}
+.compacto #reto{font-size:15px;line-height:1.35}
+.compacto #volver{order:1}
+.compacto .orbe{position:relative;flex:1 1 auto;min-height:min(78vw,320px);max-height:min(100vw,900px);margin:4px -16px}
+.compacto .labs button{pointer-events:none;visibility:hidden!important}
 .compacto .labs .v{visibility:visible;font-size:calc(22px*var(--u));line-height:1.1;letter-spacing:-.03em}
 .compacto .labs .v small{font-size:.55em}
-.compacto .labs .n,.compacto .labs .k,.compacto .mid .k{display:none}
-.compacto .detalle{min-height:3em;margin-bottom:10px}
-.compacto .lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
-@media (max-width:359px){.compacto .lista{grid-template-columns:minmax(0,1fr)}}
-.lista button{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;font-size:15px;text-align:left;border-top:1px solid rgba(234,242,255,.16)}
-.lista .k{color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums;white-space:nowrap}
-.lista [aria-pressed=true],.lista [aria-pressed=true] .k{color:#ffb25a}
-.lista button:focus-visible{outline-offset:-2px}
-.compacto .controles{flex-flow:row wrap;justify-content:space-between;align-items:center;margin-top:14px}
+.compacto .labs .n,.compacto .mid .k{display:none}
+.compacto .detalle{min-height:2.9em;margin-bottom:6px}
+.compacto .lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.compacto .lista>*{border-top:1px solid rgba(234,242,255,.16)}
+.compacto .lista .k{display:none}
+.compacto .carga{order:2;margin:3px 0;border:0}
+.compacto .fila:nth-of-type(4){order:1}
+.compacto .fila:nth-of-type(n+5){order:3}
+.compacto .elige:focus-visible{outline-offset:-2px}
+.compacto .controles{flex-flow:row wrap;justify-content:space-between;align-items:center;gap:4px 8px;margin-top:10px}
 
 /* celular acostado */
-.compacto.acostado{display:grid;grid-template:auto auto 1fr auto/minmax(0,1fr) minmax(0,1fr);gap:0 20px;padding:14px 20px;min-height:100dvh}
+.compacto.acostado{display:grid;grid-template:1fr repeat(5,auto) 1fr/minmax(0,1.15fr) minmax(0,1fr);gap:0 20px;padding:14px 20px;min-height:100dvh}
 .acostado>*{grid-column:2}
 .acostado .orbe{grid-column:1;grid-row:1/-1;height:calc(100dvh - 28px);max-height:none;min-height:0;margin:0;position:sticky;top:14px}
-.acostado .detalle{margin-top:8px}
+.acostado .intro{grid-row:2}
+.acostado .pico{grid-row:3;margin-top:2px}
+.acostado .detalle{grid-row:4;margin:4px 0}
+.acostado .lista{grid-row:5}
+.acostado .controles{grid-row:6;margin-top:6px}
+@media (max-width:359px){.carga{font-size:13px!important}}
 
 /* ?rec: solo la esfera, para capturas */
-.rec .intro,.rec .detalle,.rec .controles{display:none}
+.rec .intro,.rec .detalle,.rec .controles,.rec .pico,.rec .lista{display:none}
