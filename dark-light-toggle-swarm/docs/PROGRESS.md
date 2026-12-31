@@ -5,7 +5,7 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 
 ## Etapa actual
 
-**Terminado, sin publicar.** Vive en la rama `claude/stoic-cori-3wk7g3`. Pasa a la rama principal cuando la persona escriba "publicá".
+**Terminado y publicado** en https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/
 Queda lo que solo se puede comprobar en equipos reales.
 
 ## Criterios y evidencia
