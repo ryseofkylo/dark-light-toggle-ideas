@@ -5,10 +5,9 @@ Estados: `VERIFICADO`, `FALLA`, `NO VERIFICABLE ACÁ`.
 
 ## Etapa actual
 
-**Segunda vuelta terminada, sin publicar.** Está en la rama `claude/stoic-cori-3wk7g3`: la perilla es una gota de agua, la luna y el sol
-quedan macizos al llegar, y la gota se comprime contra la pared.
-
-La primera vuelta está publicada en https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/
+**Segunda vuelta terminada y publicada** en https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/
+La perilla es una gota de agua, la luna y el sol quedan macizos al llegar, y la gota se comprime contra la pared.
+Queda lo que solo se puede comprobar en equipos reales.
 
 ## Criterios y evidencia
 
