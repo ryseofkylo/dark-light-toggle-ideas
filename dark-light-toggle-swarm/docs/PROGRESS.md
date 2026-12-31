@@ -34,7 +34,7 @@ Medido en un entorno sin placa de video, con dibujo por software. Las capturas s
 | 15 | La tira va de abajo a arriba por fuera del vidrio, de azul violáceo a ámbar | `image.spec.ts`, cinco posiciones | VERIFICADO | "Siempre abajo" y "mismo color de día" detectados |
 | 16 | Es un viaje y no un fundido | `swarm.test.ts` | VERIFICADO | Toda partícula recorre al menos 0,7 radios. "Fundido en vez de viaje" detectado |
 | 17 | Si se pierde la placa, se rearma y conserva el estado | `robust.spec.ts`, pérdida doble y quíntuple | VERIFICADO | Pérdida simulada, no real |
-| 18 | Los otros experimentos no cambian; tarjeta, README, créditos y captura listos | `git diff` y copia limpia con `npm ci` y `npm run verify` | @@18@@ | @@18e@@ |
+| 18 | Los otros experimentos no cambian; tarjeta, README, créditos y captura listos | `git diff` y copia limpia con `npm ci` y todos los pasos de `verify` | VERIFICADO | Fuera de la carpeta solo cambian `index.html` y `README.md` de la raíz. Copia limpia: 44 pruebas unitarias y 92 en navegador, 46 por motor. El build anda dentro de una subcarpeta |
 | 19 | Fluidez | — | **NO VERIFICABLE ACÁ** | Sin placa de video. Acá da 6 cuadros/s por software, que no dice nada de una placa real |
 
 `node scripts/break-verify.mjs` mete 52 errores a propósito, cada uno en una copia. Los 52 se detectan.
