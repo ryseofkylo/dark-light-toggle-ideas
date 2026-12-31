@@ -4,7 +4,7 @@ import { parseParams } from './core/params';
 import type { Surfaces, Swarm } from './core/swarm';
 import { createSwarm } from './core/swarm';
 import type { ToggleState } from './core/toggle';
-import { initialState, isSettled, step, stretch } from './core/toggle';
+import { initialState, isSettled, restingBend, step } from './core/toggle';
 import { bindInput } from './input';
 import { loadSurfaces, plainSurfaces } from './render/maps';
 import type { Stage, View } from './render/stage';
@@ -146,8 +146,8 @@ function view(): View {
   return {
     layout,
     progress: params.progress ?? state.progress,
-    swarm: params.progress ?? state.swarm,
-    stretch: still ? 1 : stretch(state.velocity),
+    swarm: Math.min(1, Math.max(0, params.progress ?? state.swarm)),
+    bend: params.progress === null ? state : restingBend(params.progress),
     seconds: params.seconds ?? clock,
     zoom: params.zoom,
     lookX: params.lookX,
@@ -189,7 +189,7 @@ function frame(now: number): void {
   // El fundido no espera a la placa de video.
   canvas.style.opacity = String(1 - state.veil * state.veil * (3 - 2 * state.veil));
   // Las formas de respaldo siguen a la perilla. Cuestan un estilo, y solo si no hay dibujo.
-  if (!stage) button.style.setProperty('--progress', String(state.progress));
+  if (!stage) button.style.setProperty('--progress', String(Math.min(1, Math.max(0, state.progress))));
   // Pasar la ventana a otro monitor cambia la densidad sin avisar con `resize`.
   if (devicePixelRatio !== density) {
     density = devicePixelRatio;

@@ -15,7 +15,6 @@ const surfaces: Surfaces = {
   moonColor: picture(256, 128, (x, y) => [90 + (x % 60), 90 + (x % 60), 80 + (y % 60)]),
   moonRelief: picture(64, 32, () => [128, 128, 117]),
   sun: picture(128, 128, (x, y) => [60 + ((x * y) % 120), 0, 0]),
-  flares: picture(64, 64, (x) => [x > 50 ? 200 : 0, 0, 0]),
 };
 const COUNT = 6000;
 const swarm = createSwarm(surfaces, COUNT);
@@ -56,19 +55,45 @@ test('en los extremos cada partícula está exactamente en su lugar', () => {
   }
 });
 
+/** Cuánto camina una partícula en todo el cambio, en radios. */
+const walk = (s: Swarm, i: number): number => {
+  let [length, last] = [0, at(s, i, 0)];
+  for (let k = 1; k <= 60; k++) {
+    const next = at(s, i, k / 60);
+    length += Math.hypot(next.x - last.x, next.y - last.y);
+    last = next;
+  }
+  return length;
+};
+
+test('también viajan las que salen del centro y vuelven al centro', () => {
+  let tried = 0;
+  for (let count = 2000; count < 5000; count += 45) {
+    const other = createSwarm(surfaces, count);
+    for (let i = 0; i < count; i++) {
+      if (four(other.moon, i)[0] + four(other.sun, i)[0] > 0.25) continue;
+      tried++;
+      expect(walk(other, i)).toBeGreaterThan(0.7);
+      // Que una camine poco es rarísimo y depende del azar: se mira también la órbita, que es la causa.
+      expect(four(other.seed, i)[1]).toBeGreaterThan(0.29 - four(other.moon, i)[0] - four(other.sun, i)[0]);
+    }
+  }
+  expect(tried).toBeGreaterThan(50);
+});
+
+test('casi ninguna tiene en el sol el mismo lugar que en la luna', () => {
+  const same = all.filter((i) => {
+    const [night, day] = [at(swarm, i, 0), at(swarm, i, 1)];
+    return Math.hypot(day.x - night.x, day.y - night.y) < 0.05;
+  });
+  expect(same.length / COUNT).toBeLessThan(0.2);
+});
+
 test('es un viaje y no un fundido: todas recorren camino, y a la mitad casi ninguna está en su lugar', () => {
   let [shortest, home] = [Infinity, 0];
   for (const i of all) {
-    let length = 0;
-    let last = at(swarm, i, 0);
-    const start = last;
-    for (let k = 1; k <= 60; k++) {
-      const next = at(swarm, i, k / 60);
-      length += Math.hypot(next.x - last.x, next.y - last.y);
-      last = next;
-    }
-    shortest = Math.min(shortest, length);
-    const half = at(swarm, i, 0.5);
+    shortest = Math.min(shortest, walk(swarm, i));
+    const [start, half] = [at(swarm, i, 0), at(swarm, i, 0.5)];
     if (Math.hypot(half.x - start.x, half.y - start.y) < 0.1) home++;
   }
   expect(shortest).toBeGreaterThan(0.7);
@@ -104,7 +129,7 @@ test('en vuelo no se escapan del vidrio', () => {
     const g = at(swarm, i, k / 20);
     farthest = Math.max(farthest, Math.hypot(g.x, g.y));
   }
-  expect(farthest).toBeLessThan(1 / 0.7);
+  expect(farthest).toBeLessThan(1 / 0.64);
 });
 
 test('la superficie cubre las dos esferas sin huecos', () => {
@@ -122,14 +147,28 @@ test('la superficie cubre las dos esferas sin huecos', () => {
   }
 });
 
-test('hay llamaradas fuera del disco del sol, y solo donde las muestra la imagen', () => {
-  const outside = all.map((i) => at(swarm, i, 1)).filter((g) => Math.hypot(g.x, g.y) > 1.06);
-  expect(outside.length).toBeGreaterThan(COUNT * 0.02);
-  expect(outside.every((g) => g.x > 0.5)).toBe(true);
+test('fundidas en los dos extremos, y casi todas sueltas a mitad de viaje', () => {
+  const solid = (progress: number) => all.map((i) => at(swarm, i, progress).solid);
+  for (const end of [0, 1]) expect(solid(end).every((v) => v === 1)).toBe(true);
+  expect(solid(0.5).filter((v) => v < 0.05).length / COUNT).toBeGreaterThan(0.7);
+  // Se condensa de a poco: a cada partícula le llega su momento.
+  const arriving = solid(0.85);
+  expect(arriving.some((v) => v === 1)).toBe(true);
+  expect(arriving.some((v) => v === 0)).toBe(true);
+  expect(arriving.filter((v) => v > 0.1 && v < 0.9).length).toBeGreaterThan(COUNT * 0.03);
+});
+
+test('en reposo ninguna queda fuera del disco', () => {
+  for (const end of [0, 1]) for (const i of all) {
+    const g = at(swarm, i, end);
+    expect(Math.hypot(g.x, g.y)).toBeLessThanOrEqual(1);
+  }
 });
 
 test('la paleta del sol nunca llega al blanco', () => {
   for (let t = -1; t <= 2; t += 0.01) expect(heatColor(t)[2]).toBeLessThan(0.42);
+  // Luminosa: hasta el tono más oscuro es un rojo encendido.
+  expect(heatColor(0)[0]).toBeGreaterThan(0.35);
 });
 
 test('la luna se ve como desde Mendoza: Tycho arriba, Crisis a la izquierda', () => {

@@ -24,7 +24,8 @@ export function bindInput(button: HTMLButtonElement, host: InputHost): { rebase(
   const anchor = (x: number): void => {
     anchorX = x;
     lastX = x;
-    anchorProgress = Math.min(1, Math.max(0, host.get().progress));
+    // Cuenta adónde la lleva la mano, que puede ser más allá de la pared.
+    anchorProgress = host.get().pull;
   };
 
   button.addEventListener('pointerdown', (e) => {
@@ -43,9 +44,9 @@ export function bindInput(button: HTMLButtonElement, host: InputHost): { rebase(
       if (Math.abs(e.clientX - anchorX) < DRAG_SLOP) return;
       moved = true;
       swallowClick = true;
+      host.set(startDrag(host.get()));
       // Se ancla en el borde de la tolerancia, no en la posición actual: un arrastre veloz trae pocos eventos.
       anchor(anchorX + Math.sign(e.clientX - anchorX) * DRAG_SLOP);
-      host.set(startDrag(host.get()));
     }
     host.set(dragTo(host.get(), anchorProgress + (e.clientX - anchorX) / host.travelPixels()));
   });

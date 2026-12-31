@@ -44,9 +44,9 @@ test('cambiar de tamaño cambia la cantidad de partículas y no deja nada colgad
   const small = await count(page);
   const use = () => page.evaluate(() => { const m = (window as unknown as Api).__swarm.memory(); return m && [m.geometries, m.programs]; });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(() => count(page), { timeout: 20_000 }).toBe(18_000);
+  await expect.poll(() => count(page), { timeout: 20_000 }).toBe(40_000);
   const first = await use();
-  for (const [size, wanted] of [[640, small], [1440, 18_000]] as const) {
+  for (const [size, wanted] of [[640, small], [1440, 40_000]] as const) {
     await page.setViewportSize({ width: size, height: size === 640 ? 360 : 900 });
     await expect.poll(() => count(page), { timeout: 20_000 }).toBe(wanted);
   }

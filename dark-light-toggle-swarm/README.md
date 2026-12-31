@@ -1,7 +1,10 @@
 # Enjambre
 
-Un interruptor claro/oscuro. Una perilla de vidrio lleva adentro 18.000 partículas: de noche forman la Luna y de día el Sol.
-Al moverla, las mismas partículas viajan de una forma a la otra. Si la dejás a mitad de camino, quedan suspendidas.
+Un interruptor claro/oscuro. La perilla es una gota de agua con 40.000 partículas adentro: de noche forman la Luna y de día el Sol.
+Al moverla, las mismas partículas se sueltan, viajan y se funden en la otra forma. Si la dejás a mitad de camino, quedan suspendidas.
+
+La gota también se comporta como tal. Si llegás al final y seguís empujando, se aplasta contra la pared y crece a lo alto.
+Al soltarla rebota y ondula hasta quedar quieta.
 
 Inspirado en [Glass Light Toggle](https://experiments.thisiswhitespace.com/glass-light-toggle), de Zsolt Kacso.
 Fuentes y licencias en [CREDITS.md](CREDITS.md). Estado, decisiones y pendientes en [docs/PROGRESS.md](docs/PROGRESS.md).
@@ -36,7 +39,7 @@ el navegador no ofrece WebGPU y se usa WebGL 2.
 ## Uso
 
 - Clic, arrastre, dedo, Espacio o Enter. Las flechas eligen el lado: izquierda noche, derecha día.
-- Al soltar decide la posición y el envión: un tirón corto alcanza.
+- Al soltar decide la posición y el envión: un tirón corto alcanza. Soltarla apretada contra la pared nunca cambia de lado.
 - `?stats=1` muestra cuadros por segundo, tiempo por cuadro, motor, calidad y cantidad de partículas.
 - La calidad baja sola si la página no llega a 50 cuadros por segundo. El cambio espera a que nada se mueva.
 - Si el sistema pide menos movimiento (en Windows, "Efectos de animación" apagado), la animación se ve igual y
@@ -48,7 +51,7 @@ Con `?test=1` se pueden fijar valores. Ejemplo: `/?test=1&progress=0.5&seconds=0
 
 | Parámetro | Valores |
 |---|---|
-| `progress` | de 0 (noche) a 1 (día). Fija la perilla y el enjambre |
+| `progress` | de 0 (noche) a 1 (día). Fija la gota y el enjambre. Desde −0,17 y hasta 1,17 la muestra apretada contra la pared |
 | `seconds` | reloj de la superficie del sol |
 | `quality` | `low`, `medium`, `high`. Desactiva el ajuste automático |
 | `backend` | `webgl` fuerza WebGL 2 |
@@ -57,9 +60,10 @@ Con `?test=1` se pueden fijar valores. Ejemplo: `/?test=1&progress=0.5&seconds=0
 ## Cómo está armado
 
 - `src/core/`: la lógica. No conoce el navegador ni Three.js, y se prueba con números.
-  Todo sale de `progress` (la perilla) y `swarm` (las partículas, que persiguen a la perilla).
+  Todo sale de `progress` (la gota), `swarm` (las partículas, que la persiguen) y tres deformaciones, que son resortes.
+- `src/core/drop.ts`: el contorno de la gota. Garantiza que ocupe siempre la misma superficie y que no atraviese la pared.
 - `src/render/`: el dibujo, en dos pasadas. Primero la página, el hueco, la luz y las partículas, en una imagen que no se
-  muestra. Después el vidrio, que mira esa imagen y la deforma.
+  muestra. Después la gota, que mira esa imagen, la dobla y le suma el reflejo de la tira.
 - `src/core/trajectory.ts`: el camino de cada partícula. Es la misma función en las pruebas y en la placa de video.
 - `src/main.ts`: une el botón, el reloj y el dibujo. El botón funciona aunque el dibujo falle.
 

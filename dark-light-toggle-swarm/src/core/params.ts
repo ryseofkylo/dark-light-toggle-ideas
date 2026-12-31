@@ -1,9 +1,11 @@
+import { FARTHEST } from './toggle';
+
 export type Quality = 'low' | 'medium' | 'high';
 
 export interface Params {
   /** Los valores fijos solo se aceptan con `?test=1`. */
   readonly test: boolean;
-  /** Posición de la perilla: 0 noche, 1 día. */
+  /** Posición de la gota: 0 noche, 1 día. Más allá, apretada contra la pared. */
   readonly progress: number | null;
   /** Reloj de la superficie del sol, en segundos. */
   readonly seconds: number | null;
@@ -34,7 +36,7 @@ export function parseParams(q: Query): Params {
   const quality = get('quality');
   return {
     test,
-    progress: number(get('progress'), 0, 1),
+    progress: number(get('progress'), -FARTHEST, 1 + FARTHEST),
     seconds: number(get('seconds'), 0, 1e5),
     quality: quality === 'low' || quality === 'medium' || quality === 'high' ? quality : null,
     forceWebGL: get('backend') === 'webgl',

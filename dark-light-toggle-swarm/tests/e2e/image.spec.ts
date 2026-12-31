@@ -25,7 +25,8 @@ test('luna: los mares y Tycho están donde corresponde', async ({ page }) => {
     const a = (k / 12) * 2 * Math.PI;
     return mean(view.disc(tycho.x + 0.2 * Math.cos(a), tycho.y + 0.2 * Math.sin(a), 0.05).map(gray));
   });
-  expect(spot).toBeGreaterThan(mean(ring) * 1.1);
+  // Sin reforzarla da 1,125; reforzada, 1,167.
+  expect(spot).toBeGreaterThan(mean(ring) * 1.145);
 });
 
 test('luna: coincide con el mapa de NASA, y no con el mapa espejado ni dado vuelta', async ({ page }) => {
@@ -70,7 +71,8 @@ test('sol: textura en todo el disco y nada de blanco puro', async ({ page }) => 
     weakest = Math.min(weakest, deviation(view.disc(x, y, 0.1).map(gray)));
   }
   expect(zones).toBeGreaterThan(50);
-  expect(weakest).toBeGreaterThan(9);
+  // Textura fina: los granos ya no se cuentan en reposo, pero ninguna zona queda lisa.
+  expect(weakest).toBeGreaterThan(5);
   // Estructura grande, no solo ruido de granos: hay regiones activas y filamentos.
   const large = [];
   for (let y = -0.75; y <= 0.76; y += 0.15) for (let x = -0.75; x <= 0.76; x += 0.15) if (Math.hypot(x, y) < 0.85) large.push(mean(view.disc(x, y, 0.08).map(gray)));
@@ -88,32 +90,65 @@ test('sin HDR: el lienzo no pide brillo por encima del blanco', async ({ page },
   expect(mode).toMatch(info.project.name === 'webgpu' ? /^(bgra|rgba)8unorm standard$/ : /^webgl2$/);
 });
 
-for (const [name, progress] of [['luna', 0], ['sol', 1]] as const) {
-  test(`de cerca, ${name}: se cuentan los granos`, async ({ page }) => {
-    const l = await (async () => { await open(page, `${PINNED}${progress}`); return layout(page); })();
-    const center = l.travel * (progress - 0.5);
-    await open(page, `${PINNED}${progress}&zoom=6&x=${center - 30}&y=10`);
+for (const progress of [0.35, 0.5, 0.65]) {
+  test(`de cerca, en viaje (${progress}): se cuentan los granos y se ve agua entre ellos`, async ({ page }) => {
+    await open(page, `${PINNED}${progress}`);
+    const l = await layout(page);
+    await open(page, `${PINNED}${progress}&zoom=8&x=${l.travel * (progress - 0.5) - 20}&y=20`);
     const frame = await readFrame(page);
-    // Un grano es un punto más claro que todo lo que lo rodea a medio grano de distancia. En una foto ampliada casi no hay.
-    const n = await count(page);
-    const spacing = Math.sqrt(Math.PI / (n * 0.76)) * l.bodyRadius * 6;
-    const reach = Math.round(spacing * 0.42);
+    // Un grano es un punto más claro que todo lo que lo rodea a un grano de distancia.
+    const spacing = Math.sqrt(Math.PI / ((await count(page)) * 0.76)) * l.bodyRadius * 8;
+    const reach = Math.round(spacing * 0.85);
     let peaks = 0;
-    const [x0, y0, w, h] = [520, 250, 400, 400];
-    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    const [x0, y0, side] = [500, 230, 440];
+    for (let y = y0; y < y0 + side; y++) for (let x = x0; x < x0 + side; x++) {
       const v = gray(frame.at(x, y));
       let top = true;
       for (let k = 0; k < 12 && top; k++) {
         const a = (k / 12) * 2 * Math.PI;
-        top = v > gray(frame.at(Math.round(x + reach * Math.cos(a)), Math.round(y + reach * Math.sin(a)))) + 1;
+        top = v > gray(frame.at(Math.round(x + reach * Math.cos(a)), Math.round(y + reach * Math.sin(a)))) + 6;
       }
       if (top) {
         peaks++;
         x += reach;
       }
     }
-    const expected = (w * h) / spacing ** 2;
-    expect(peaks).toBeGreaterThan(expected * 0.7);
+    // En reposo, el sol da 0,25 con la misma cuenta.
+    expect(peaks / (side ** 2 / spacing ** 2)).toBeGreaterThan(0.45);
+  });
+}
+
+for (const [name, progress, rough] of [['luna', 0, 0.012], ['sol', 1, 0.006]] as const) {
+  test(`en reposo, ${name}: cuerpo macizo, con borde limpio y volumen de esfera`, async ({ page }) => {
+    await open(page, `${PINNED}${progress}`);
+    const l = await layout(page);
+    const view = lens(await readFrame(page), l, progress);
+    if (progress) expect(view.disc(0, 0, 0.95).filter((c) => (c[0] ?? 0) - (c[2] ?? 0) < 50).length, 'huecos').toBe(0);
+    const ring = (r: number) => mean(Array.from({ length: 180 }, (_, k) => gray(view.at(r * Math.cos(k / 28.65), r * Math.sin(k / 28.65)))));
+    expect(ring(0.94)).toBeLessThan(mean(view.disc(0, 0, 0.6).map(gray)) * 0.93);
+
+    await open(page, `${PINNED}${progress}&zoom=4&x=${l.travel * (progress - 0.5)}`);
+    const frame = await readFrame(page);
+    const radius = l.bodyRadius * 4;
+    /** Dónde termina el astro en cada dirección, en radios, donde el contraste alcanza para saberlo. */
+    const edges = (channel: number): number[] => Array.from({ length: 120 }, (_, k) => {
+      const a = (k / 120) * 2 * Math.PI;
+      const line: number[] = [];
+      for (let r = radius * 0.9; r < radius * 1.08; r++) line.push(frame.at(Math.round(720 + r * Math.cos(a)), Math.round(450 - r * Math.sin(a)))[channel] ?? 0);
+      const [inner, outer] = [mean(line.slice(0, 20)), mean(line.slice(-20))];
+      if (Math.abs(inner - outer) < 30) return 0;
+      let i = line.length - 1;
+      while (i > 0 && ((line[i] ?? 0) - (inner + outer) / 2) * (inner - outer) < 0) i--;
+      return 0.9 + i / radius;
+    }).filter(Boolean);
+    const green = edges(1);
+    expect(green.length).toBeGreaterThan(90);
+    expect(deviation(green), 'irregularidad del borde').toBeLessThan(rough);
+    // El agua lo muestra un poco más chico: la lente dobla más cuanto más lejos del centro.
+    expect(mean(green)).toBeGreaterThan(0.955);
+    expect(mean(green)).toBeLessThan(0.99);
+    // Y a cada color lo dobla distinto: el azul termina antes que el rojo.
+    if (!progress) expect(mean(edges(0)) - mean(edges(2))).toBeGreaterThan(0.0015);
   });
 }
 
@@ -172,29 +207,6 @@ test('la tira da la vuelta por fuera del vidrio: de abajo azul a arriba ámbar, 
   // Igual de presente en los dos fondos.
   const [night, day] = [seen[0]?.chroma ?? 0, seen[4]?.chroma ?? 0];
   expect(Math.max(night, day) / Math.min(night, day)).toBeLessThan(2.2);
-});
-
-test('el vidrio deforma y separa colores solo cerca del borde', async ({ page }) => {
-  await open(page, `${PINNED}1&zoom=4&x=60`);
-  const frame = await readFrame(page);
-  const l = await layout(page);
-  // Un arco del vidrio, a la izquierda del sol. Ahí no hay partículas: lo único irregular es lo que trae la lente.
-  const arc = (r: number): number[][] => Array.from({ length: 188 }, (_, k) => {
-    const a = 2.75 + k * 0.004;
-    const [x, y] = [l.travel / 2 + r * l.knobRadius * Math.cos(a), r * l.knobRadius * Math.sin(a)];
-    return frame.at(Math.round(720 + (x - 60) * 4), Math.round(450 - y * 4));
-  });
-  const roughness = (r: number): number => {
-    const v = arc(r).map((c) => mean(c));
-    return mean(v.slice(5).map((c, i) => Math.abs(c - (v[i] ?? 0))));
-  };
-  // En el borde reaparecen las llamaradas, que están mucho más adentro. Sin lente da 0,5.
-  expect(roughness(0.975)).toBeGreaterThan(3);
-  expect(roughness(0.92)).toBeLessThan(1.5);
-  // El azul mira más afuera que el verde, donde hay menos llamaradas: el naranja del borde vira a violeta. Sin separar da 11.
-  const orange = (r: number): number => mean(arc(r).map((c) => (c[1] ?? 0) - (c[2] ?? 0)));
-  expect(orange(0.76)).toBeGreaterThan(8);
-  expect(orange(0.975)).toBeLessThan(5);
 });
 
 test('la misma posición da siempre la misma imagen', async ({ page }) => {

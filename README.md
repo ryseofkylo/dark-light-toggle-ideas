@@ -24,9 +24,9 @@ Un interruptor claro/oscuro entre un sol y un agujero negro. [Probarlo](https://
 
 ### [Enjambre](dark-light-toggle-swarm/)
 
-[![Una luna hecha de granos se deshace dentro de una perilla de vidrio](dark-light-toggle-swarm/captura.jpg)](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/)
+[![Una gota de agua se estira al viajar, con una luna adentro que se deshace en granos](dark-light-toggle-swarm/captura.jpg)](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/)
 
-Un interruptor claro/oscuro de vidrio, con partículas que forman la luna y el sol. [Probarlo](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/) · [Código](dark-light-toggle-swarm/)
+Un interruptor claro/oscuro con forma de gota de agua, y partículas que forman la luna y el sol. [Probarlo](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/) · [Código](dark-light-toggle-swarm/)
 
 ## Agregar un experimento
 

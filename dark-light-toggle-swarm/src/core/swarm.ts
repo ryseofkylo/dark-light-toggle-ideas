@@ -9,8 +9,6 @@ export interface Surfaces {
   readonly moonRelief: Picture;
   /** Brillo del Sol en 304 Å, con el centro en el medio y `SUN_EDGE` radios hasta el borde de la imagen. */
   readonly sun: Picture;
-  /** Dónde hay llamaradas fuera del disco. Mismo encuadre. */
-  readonly flares: Picture;
 }
 
 /** Una sola lista de partículas. Cada una tiene un lugar en la luna y otro en el sol. */
@@ -32,7 +30,6 @@ interface Place { x: number; y: number; z: number; size: number; tint: Color }
 export const SUN_EDGE = 1.24;
 /** Un cuarto de las partículas arma el cuerpo, por debajo de la superficie: tapa el fondo entre los granos. */
 const CORE_SHARE = 0.24;
-const FLARE_SHARE = 0.07;
 const SEED = 7;
 
 const clamp = (v: number, low = 0, high = 1): number => Math.min(high, Math.max(low, v));
@@ -108,9 +105,10 @@ function shadeMoon(s: MoonSamplers, x: number, y: number, z: number): Color {
   return [shade(albedo[0], 2.1, 0.05), shade(albedo[1], 2.02, 0.06), shade(albedo[2], 1.88, 0.09)];
 }
 
-/** Del rojo oscuro de los filamentos al dorado pálido de las regiones activas. Nunca llega al blanco. */
+/** Del rojo encendido de los filamentos al crema de las regiones activas. Luminosa, pero nunca llega al blanco. */
 const HEAT: readonly (readonly [number, number, number, number])[] = [
-  [0, 58, 8, 4], [0.16, 112, 18, 6], [0.34, 186, 44, 8], [0.52, 232, 88, 14], [0.7, 250, 144, 34], [0.86, 255, 196, 84], [1, 255, 232, 168],
+  [0, 172, 44, 10], [0.16, 196, 68, 16], [0.25, 228, 104, 25], [0.34, 248, 136, 40], [0.43, 252, 164, 60], [0.52, 254, 186, 74],
+  [0.61, 255, 196, 95], [0.7, 255, 210, 128], [0.78, 255, 224, 150], [0.86, 255, 236, 164], [1, 255, 240, 172],
 ];
 
 export function heatColor(value: number): Color {
@@ -133,7 +131,6 @@ export function createSwarm(surfaces: Surfaces, count: number): Swarm {
   const random = createRandom(SEED);
   const core = Math.round(count * CORE_SHARE);
   const surface = count - core;
-  const flareCount = Math.round(count * FLARE_SHARE);
   /** Separación entre granos vecinos, en radios. */
   const spacing = Math.sqrt(Math.PI / surface);
   const grain = spacing / 2;
@@ -148,7 +145,9 @@ export function createSwarm(surfaces: Surfaces, count: number): Swarm {
     fineRelief: createSampler(surfaces.moonRelief, around * 5.2, true),
     peak: Math.max(gray(fineColor(0.5 - 11.4 / 360, 0.5 + 43.3 / 180).map(linear) as Color), 1e-3),
   };
-  const sunSampler = createSampler(surfaces.sun, (2 * SUN_EDGE / spacing) * 1.5, false);
+  const sunSampler = createSampler(surfaces.sun, (2 * SUN_EDGE / spacing) * 0.75, false);
+  /** Los granos del cuerpo llegan justo al borde: si no, el contorno queda ralo. */
+  const inner = 1 - grain * 2.4;
 
   /** Espiral de Fibonacci desordenada: pareja, pero sin un patrón que se note. */
   const disc = (n: number, edge: number, radius: number, disorder: number, put: (x: number, y: number, z: number) => Place): Place[] =>
@@ -174,17 +173,17 @@ export function createSwarm(surfaces: Surfaces, count: number): Swarm {
     const tight = Math.sqrt((1 - pull) * (1 - pull * (1 - 2 * d2)));
     return { x, y, z, tint, size: grain * tight * (0.8 + 0.42 * clamp(gray(tint) * 1.3) ** 0.5) };
   });
-  const moonCore = disc(core, 1.1, 0.955, 0.3, (x, y, z) => {
+  const moonCore = disc(core, 1.1, inner, 0.3, (x, y, z) => {
     const c = shadeMoon(moonSamplers, x, y, z);
     return { x, y, z, size: grain * 3.4, tint: [c[0] * 0.42, c[1] * 0.42, c[2] * 0.42] };
   });
-  const sunSurface = disc(surface - flareCount, 1.22, 1, 0.62, (x, y, z) => {
+  const sunSurface = disc(surface, 1.22, 1, 0.62, (x, y, z) => {
     const tint = shadeSun(sunSampler, x, y, z);
     return { x, y, z, tint, size: grain * (0.86 + 0.34 * clamp(gray(tint) * 1.4) ** 0.5) };
   });
-  const sunCore = disc(core, 1.1, 0.955, 0.3, (x, y, z) => {
+  const sunCore = disc(core, 1.1, inner, 0.3, (x, y, z) => {
     const c = shadeSun(sunSampler, x, y, z);
-    return { x, y, z, size: grain * 3.4, tint: [c[0] * 0.62, c[1] * 0.42, c[2] * 0.3] };
+    return { x, y, z, size: grain * 3.4, tint: [c[0] * 0.9, c[1] * 0.62, c[2] * 0.42] };
   });
 
   const out: Swarm = {
@@ -202,18 +201,21 @@ export function createSwarm(surfaces: Surfaces, count: number): Swarm {
     a.forEach((m, i) => {
       const s = b[i];
       if (!s) throw new Error('Los dos lados tienen distinta cantidad');
+      const [near, far] = [Math.hypot(m.x, m.y), Math.hypot(s.x, s.y)];
       const [from, to] = [Math.atan2(m.y, m.x), Math.atan2(s.y, s.x)];
       const turn = to - from - 2 * Math.PI * Math.round((to - from) / (2 * Math.PI));
-      out.moon.set([Math.hypot(m.x, m.y), from, m.z, m.size], slot * 4);
-      out.sun.set([Math.hypot(s.x, s.y), turn, s.z, s.size], slot * 4);
+      out.moon.set([near, from, m.z, m.size], slot * 4);
+      out.sun.set([far, turn, s.z, s.size], slot * 4);
       out.moonTint.set(m.tint, slot * 3);
       out.sunTint.set(s.tint, slot * 3);
-      out.seed.set([random(), random() ** 0.64, random(), layer], slot * 4);
+      // El que sale del centro y vuelve al centro toma una órbita amplia: si no, casi no se movería.
+      const lane = Math.max(random() ** 0.64, 0.3 - near - far);
+      out.seed.set([random(), lane, random(), layer], slot * 4);
       slot++;
     });
   };
   join(moonCore, sunCore, 40, 0);
-  join(moonSurface, [...sunSurface, ...createFlares(surfaces.flares, flareCount, grain, random)], 90, 1);
+  join(moonSurface, sunSurface, 90, 1);
   return out;
 }
 
@@ -235,29 +237,4 @@ function bySector(places: Place[], sectors: number, random: () => number): Place
     }
   }
   return groups.flat();
-}
-
-/** Siembra las llamaradas donde la imagen de NASA tiene luz fuera del disco. */
-function createFlares(map: Picture, count: number, grain: number, random: () => number): Place[] {
-  const total = new Float64Array(map.width * map.height);
-  let sum = 0;
-  for (let i = 0; i < total.length; i++) {
-    const [px, py] = [(i % map.width) + 0.5, Math.floor(i / map.width) + 0.5];
-    const r = Math.hypot(px / map.width - 0.5, py / map.height - 0.5) * 2 * SUN_EDGE;
-    if (r > 1 && r < SUN_EDGE - 0.03) sum += ((map.data[i * 4] ?? 0) / 255) ** 1.5 + 0.02 * (1 - smooth(1, 1.025, r));
-    total[i] = sum;
-  }
-  return Array.from({ length: count }, () => {
-    const target = random() * sum;
-    let [low, high] = [0, total.length - 1];
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if ((total[middle] ?? 0) > target) high = middle;
-      else low = middle + 1;
-    }
-    const x = (((low % map.width) + random()) / map.width - 0.5) * 2 * SUN_EDGE;
-    const y = (0.5 - (Math.floor(low / map.width) + random()) / map.height) * 2 * SUN_EDGE;
-    const strength = (map.data[low * 4] ?? 0) / 255;
-    return { x, y, z: 0, size: grain * (0.62 + 0.4 * random()), tint: heatColor(0.3 + 0.34 * strength) };
-  });
 }

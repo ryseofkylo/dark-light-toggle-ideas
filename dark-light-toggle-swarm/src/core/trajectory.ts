@@ -48,6 +48,8 @@ export interface GrainState<T> {
   readonly size: T;
   /** Avance propio, de 0 (luna) a 1 (sol). */
   readonly own: T;
+  /** Cuánto se fundió con sus vecinas: 1 en su lugar, 0 en viaje. */
+  readonly solid: T;
 }
 
 const TAU = 2 * Math.PI;
@@ -56,6 +58,8 @@ const STAGGER = 0.42;
 const BOUNCE = 2;
 /** Tramo inicial y final sin remolino. */
 const QUIET = 0.14;
+/** Tramo inicial y final en que la partícula se suelta o se funde. */
+const FUSE = 0.13;
 
 export function grainAt<T>(o: Algebra<T>, g: Grain<T>, swarm: T): GrainState<T> {
   const [zero, one, two] = [o.num(0), o.num(1), o.num(2)];
@@ -93,11 +97,14 @@ export function grainAt<T>(o: Algebra<T>, g: Grain<T>, swarm: T): GrainState<T> 
   const final = o.add(angle, arms);
   const depth = o.add(mix(moonZ, sunZ, own), scale(o.mul(flight, o.sin(o.add(final, scale(s0, TAU)))), 0.6));
   const near = o.add(one, scale(o.mul(flight, o.sub(depth, o.num(0.6))), 0.35));
+  const loose = clamp(scale(o.min(own, o.sub(one, own)), 1 / FUSE));
+  const solid = o.sub(one, o.mul(o.mul(loose, loose), o.sub(o.num(3), scale(loose, 2))));
   return {
     x: o.mul(radius, o.cos(final)),
     y: o.mul(radius, o.sin(final)),
     depth,
     size: o.mul(mix(moonSize, sunSize, own), o.mul(near, o.sub(one, scale(flight, 0.08)))),
     own,
+    solid,
   };
 }
