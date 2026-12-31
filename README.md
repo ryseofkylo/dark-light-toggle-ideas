@@ -22,6 +22,12 @@ Un gráfico de dona del consumo eléctrico, hecho con 3.600 fibras de luz. [Prob
 
 Un interruptor claro/oscuro entre un sol y un agujero negro. [Probarlo](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-black-hole/) · [Código](dark-light-toggle-black-hole/)
 
+### [Enjambre](dark-light-toggle-swarm/)
+
+[![Una luna hecha de granos se deshace dentro de una perilla de vidrio](dark-light-toggle-swarm/captura.jpg)](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/)
+
+Un interruptor claro/oscuro de vidrio, con partículas que forman la luna y el sol. [Probarlo](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/) · [Código](dark-light-toggle-swarm/)
+
 ## Agregar un experimento
 
 1. Crear una carpeta en la raíz, en minúsculas y con guiones. El nombre queda en la dirección de la página.
