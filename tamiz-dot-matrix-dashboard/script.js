@@ -91,7 +91,9 @@ function calcular(arreglado) {
   };
 }
 const CUENTAS = [calcular(false), calcular(true)];
-const e = { arreglado: false, modo: 'hoy' };
+// `t` es el milisegundo de la entrada. `cambio` va de 0 a 1 mientras se aplican los arreglos o se cambia de período.
+const FIN = 2000;
+const e = { arreglado: false, modo: 'hoy', t: 0, cambio: { arreglos: 0, modo: 0 }, aro: null };
 const cifras = () => CUENTAS[+e.arreglado];
 
 const HORA = 36e5, DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -142,6 +144,17 @@ const filaResuelta = (r) => `<li><div class="fila"><span class="avatar ${r.quien
 function escribir() {
   const c = cifras(), t = textos();
   for (const el of $$('[data-texto]')) el.textContent = t[el.dataset.texto];
+  $('#arreglar').textContent = e.arreglado ? 'Deshacer' : 'Aplicar arreglos';
+  for (const b of $$('[data-modo]')) b.setAttribute('aria-pressed', String(b.dataset.modo === e.modo));
+  $('#tamiz .eje').innerHTML = DATOS.ejes[e.modo].map(([, s, clase = '']) => `<span class="${clase}">${s}</span>`).join('');
+  $$('.control b').forEach((b, i) => { b.textContent = miles(c.porControl[i]); b.classList.toggle('cero', !c.porControl[i]); });
+  const g = $('#grafico'), n = valores[e.modo].length;
+  g.setAttribute('aria-label', e.modo === 'hoy' ? 'Registros cada media hora' : 'Registros cada 4 horas');
+  g.setAttribute('aria-valuemax', n); g.setAttribute('aria-valuenow', n); g.setAttribute('aria-valuetext', palabrasColumna(n - 1));
+}
+const palabrasColumna = (i) => { const col = cifras().columnas[e.modo][i]; return [tramo(i, e.modo), `${miles(col.valor)} revisados`, ...(col.retenidos.length ? lineasRetenidos(col) : ['Nada retenido'])].join('. '); };
+function escribirBandeja() {
+  const c = cifras();
   for (const g of ['frenan', 'esperan']) {
     const lista = c.abiertos.filter((p) => p.grupo === g);
     $(`[data-cuenta=${g}]`).textContent = lista.length;
@@ -149,13 +162,10 @@ function escribir() {
   }
   const recien = DATOS.problemas.filter((p) => !c.abiertos.includes(p)).map((p) => ({ quien: 'Vos', titulo: texto(p.titulo, cantidad(p)), detalle: 'Lo aprobaste vos, recién' }));
   $('[data-lista=resueltos]').innerHTML = [...recien, ...DATOS.resueltos].map(filaResuelta).join('');
-  $('#arreglar').textContent = e.arreglado ? 'Deshacer' : 'Aplicar arreglos';
-  for (const b of $$('[data-modo]')) b.setAttribute('aria-pressed', String(b.dataset.modo === e.modo));
-  $('#tamiz .eje').innerHTML = DATOS.ejes[e.modo].map(([, s, clase = '']) => `<span class="${clase}">${s}</span>`).join('');
-  $('.filas').innerHTML = DATOS.controles.map(([n], i) => `<div class="control"><span>${n}</span><span class="pista"></span><b${c.porControl[i] ? '' : ' class="cero"'}>${miles(c.porControl[i])}</b></div>`).join('');
 }
+$('.filas').innerHTML = DATOS.controles.map(([n]) => `<div class="control"><span>${n}</span><span class="pista"></span><b></b></div>`).join('');
 $('#faltantes .eje').innerHTML = DATOS.movimientos.eje.map(([, s]) => `<span>${s}</span>`).join('');
-escribir();
+escribir(); escribirBandeja();
 
 /* ============ 3. Lienzos y medidas ============ */
 
@@ -536,12 +546,201 @@ function pintarBanner() {
   B.dibujos++;
 }
 
-const FIN = 2000;
-e.cambio = { arreglos: 0, modo: 0 }; e.aro = null; e.t = FIN;
 function pintar(n) {
   const p = L[n], d = densidad(); if (!p.g) return;
   p.c.setTransform(d, 0, 0, d, 0, 0); p.c.globalAlpha = 1; p.c.clearRect(0, 0, p.marco.clientWidth, p.marco.clientHeight);
   PINTAR[n](p.c, p.g, e.t); p.dibujos++;
 }
-const todo = () => { medir(); medirBanner(); PIEZAS.forEach(pintar); pintarBanner(); };
-todo(); document.fonts.ready.then(todo);
+
+/* ============ 5. Reloj de animación ============ */
+
+const consulta = new URLSearchParams(location.search), PRUEBA = consulta.get('test') === '1';
+const congelado = PRUEBA && (consulta.has('t') || consulta.has('reposo'));
+// Movimiento reducido: si el sistema lo pide aparece un botón, y la elección se recuerda.
+const pideMenos = matchMedia('(prefers-reduced-motion: reduce)'), botonMovimiento = $('#movimiento'), CLAVE = 'tamiz:movimiento';
+let reducido = false;
+try { reducido = pideMenos.matches && localStorage.getItem(CLAVE) === 'reducido'; } catch { /* sin memoria: arranca animado */ }
+
+const sucias = new Set();
+let pedido = 0, previo = 0, desdeBanner = 0, bannerALaVista = true;
+const bannerVivo = () => bannerALaVista && !reducido && !congelado;
+/** Anota qué tarjetas hay que volver a dibujar y pide un cuadro. Si nadie pide nada, no se dibuja nada. */
+function pedir(...nombres) {
+  for (const n of nombres) sucias.add(n);
+  if (!pedido && !document.hidden) pedido = requestAnimationFrame(cuadro);
+}
+/** Acerca un valor a su destino a velocidad pareja. Devuelve si todavía se mueve. */
+function avanzar(que, destino, ms, dura) {
+  const v = e.cambio[que]; if (v === destino) return false;
+  e.cambio[que] = reducido ? destino : destino > v ? Math.min(destino, v + ms / dura) : Math.max(destino, v - ms / dura);
+  return true;
+}
+function avanzarRealce(ms) {
+  let sigue = false;
+  for (const n of Object.keys(realce)) realce[n].forEach((v, i) => {
+    const meta = destinos[n][i] ?? 0; if (v === meta) return;
+    const nuevo = reducido ? meta : v + (meta - v) * (1 - Math.exp(-ms / 50));
+    realce[n][i] = Math.abs(meta - nuevo) < .02 ? meta : nuevo; sucias.add(n); sigue = true;
+  });
+  return sigue;
+}
+function cuadro(ahora) {
+  pedido = 0;
+  const ms = previo ? Math.min(100, ahora - previo) : 16; previo = ahora;
+  let sigue = false;
+  if (!congelado && e.t < FIN) { e.t = reducido ? FIN : Math.min(FIN, e.t + ms); PIEZAS.forEach((n) => sucias.add(n)); sigue = true; }
+  if (avanzar('arreglos', +e.arreglado, ms, 600)) { for (const n of ['tamiz', 'medidor', 'controles']) sucias.add(n); sigue = true; }
+  if (avanzar('modo', +(e.modo === 'semana'), ms, 500)) { sucias.add('tamiz'); sigue = true; }
+  if (avanzarRealce(ms)) sigue = true;
+  if (e.aro) { e.aro.k += ms / 450; if (e.aro.k >= 1) e.aro = null; sucias.add('tamiz'); sigue = true; }
+  for (const n of sucias) pintar(n);
+  sucias.clear();
+  if (bannerVivo()) {
+    // 30 cuadros por segundo alcanzan para la trama.
+    B.t += ms / 1000; desdeBanner += ms; sigue = true;
+    if (desdeBanner > 31) { desdeBanner = 0; pintarBanner(); }
+  }
+  if (sigue) pedir(); else previo = 0;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { cancelAnimationFrame(pedido); pedido = previo = 0; } else pedir();
+});
+new IntersectionObserver(([v]) => { bannerALaVista = v.isIntersecting; if (bannerALaVista) pedir(); }, { rootMargin: '60px' }).observe(B.marco);
+
+function redibujar() { medir(); medirBanner(); PIEZAS.forEach(pintar); pintarBanner(); ubicarCartel(); }
+/** Fundido corto de todos los lienzos. Reemplaza a las animaciones cuando se pide menos movimiento. */
+function fundir() {
+  for (const n of PIEZAS) L[n].lienzo.animate([{ opacity: 0 }, { opacity: 1 }], 350);
+}
+function mostrarMovimiento() {
+  if (!pideMenos.matches) reducido = false;
+  botonMovimiento.hidden = !pideMenos.matches;
+  botonMovimiento.textContent = reducido ? 'Ver animación' : 'Reducir movimiento';
+}
+botonMovimiento.addEventListener('click', () => {
+  reducido = !reducido;
+  try { localStorage.setItem(CLAVE, reducido ? 'reducido' : 'completo'); } catch { /* no se recuerda */ }
+  mostrarMovimiento(); pedir();
+});
+pideMenos.addEventListener('change', () => { mostrarMovimiento(); pedir(); });
+
+/* ============ 6. Interacción ============ */
+
+const grafico = $('#grafico'), cartel = $('.cartel');
+// `sel` es la columna elegida en "Por el tamiz". `foco` es el problema que se señala desde la bandeja.
+let sel = null, fija = false, foco = null, clavado = null;
+let destinos = { tamiz: [], faltantes: [], controles: [] };
+
+function actualizar() {
+  const p = DATOS.problemas.find((x) => x.id === (foco ?? clavado)), columna = sel ?? (p && !p.corte ? columnaDe(p.columna, e.modo) : null);
+  const senalar = (n, cual) => Array.from({ length: n }, (_, i) => (cual == null ? 0 : i === cual ? 1 : -1));
+  destinos = {
+    tamiz: senalar(valores[e.modo].length, columna), controles: senalar(DATOS.controles.length, p?.control),
+    faltantes: senalar(DATOS.movimientos.puntosPorDia.length, p?.corte ? CORTE.dia : null),
+  };
+  const filas = $$('button.fila'), marcada = clavado ?? filas[0]?.dataset.problema;
+  for (const f of filas) { f.classList.toggle('marcada', f.dataset.problema === marcada); f.setAttribute('aria-pressed', String(f.dataset.problema === clavado)); }
+  ubicarCartel(); pedir();
+}
+
+/** El cartel va al costado de su columna, del lado donde entra. Nunca la tapa ni se sale de la tarjeta. */
+function ubicarCartel() {
+  cartel.hidden = sel === null; if (sel === null) return;
+  const g = L.tamiz.g, col = cifras().columnas[e.modo][sel], marco = L.tamiz.marco.clientWidth, x = g.x(sel, e.modo), aire = Math.max(g[e.modo] / 2, 5) + 7, borde = 8;
+  const lineas = col.retenidos.length ? lineasRetenidos(col).map((s) => `<span class="alerta">${s}</span>`).join('') : '<span>Nada retenido</span>';
+  cartel.innerHTML = `<strong>${tramo(sel, e.modo)}</strong><span>${miles(col.valor)} revisados</span>${lineas}`;
+  const der = marco - borde - (x + aire), izq = x - aire - borde;
+  cartel.style.left = '0'; cartel.style.maxWidth = `${Math.floor(Math.min(280, Math.max(der, izq)))}px`;
+  const { width: w, height: h } = cartel.getBoundingClientRect(), aDerecha = w <= der || der >= izq;
+  cartel.style.left = `${aDerecha ? x + aire : x - aire - w}px`;
+  cartel.style.top = `${limitar(g.y(col.puntos - 1) - h / 2, g.z.y, g.z.y + g.z.h - h)}px`;
+}
+function elegirColumna(i, fijar = fija) {
+  sel = i; fija = i !== null && fijar;
+  if (i !== null) { grafico.setAttribute('aria-valuenow', i + 1); grafico.setAttribute('aria-valuetext', palabrasColumna(i)); }
+  actualizar();
+}
+function columnaEn(ev) {
+  const g = L.tamiz.g, x = ev.clientX - L.tamiz.marco.getBoundingClientRect().left;
+  return limitar(Math.round((x - g.x(0, e.modo)) / g[e.modo]), 0, valores[e.modo].length - 1);
+}
+function soltarAro() {
+  const g = L.tamiz.g, col = cifras().columnas[e.modo][sel];
+  if (!reducido) e.aro = { x: g.x(sel, e.modo), y: g.y(col.puntos - 1), naranja: col.retenidos.length > 0, k: 0 };
+}
+grafico.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse' && !fija) { const i = columnaEn(ev); if (i !== sel) elegirColumna(i); } });
+grafico.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse' && !fija) elegirColumna(null); });
+grafico.addEventListener('click', (ev) => { elegirColumna(columnaEn(ev), true); soltarAro(); pedir('tamiz'); });
+addEventListener('pointerdown', (ev) => { if (fija && !grafico.contains(ev.target)) elegirColumna(null); });
+grafico.addEventListener('focus', () => { if (sel === null && grafico.matches(':focus-visible')) elegirColumna(valores[e.modo].length - 1, true); });
+grafico.addEventListener('blur', () => { if (sel !== null) elegirColumna(null); });
+grafico.addEventListener('keydown', (ev) => {
+  const ultima = valores[e.modo].length - 1, en = sel ?? ultima;
+  const va = { ArrowLeft: en - 1, ArrowDown: en - 1, ArrowRight: en + 1, ArrowUp: en + 1, Home: 0, End: ultima }[ev.key];
+  if (ev.key === 'Escape') { grafico.blur(); return; }
+  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); elegirColumna(en, true); soltarAro(); return; }
+  if (va === undefined || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  ev.preventDefault(); elegirColumna(limitar(va, 0, ultima), true);
+});
+
+// Bandeja: al pasar por una fila se enciende su dato en los gráficos. El clic o el toque lo deja encendido.
+const bandeja = $('.bandeja'), problemaEn = (ev) => ev.target.closest?.('[data-problema]')?.dataset.problema ?? null;
+const enfocar = (id) => { if (id !== foco) { foco = id; actualizar(); } };
+bandeja.addEventListener('pointerover', (ev) => { if (ev.pointerType === 'mouse') enfocar(problemaEn(ev)); });
+bandeja.addEventListener('pointerleave', () => enfocar(null));
+bandeja.addEventListener('focusin', (ev) => { if (ev.target.matches(':focus-visible')) enfocar(problemaEn(ev)); });
+bandeja.addEventListener('focusout', () => enfocar(null));
+bandeja.addEventListener('click', (ev) => {
+  const id = problemaEn(ev); if (!id) return;
+  clavado = clavado === id ? null : id; actualizar();
+  // En pantallas chicas el gráfico queda lejos: se lo trae a la vista.
+  if (clavado) $(DATOS.problemas.find((p) => p.id === id).corte ? '#faltantes' : '#tamiz').scrollIntoView({ block: 'nearest', behavior: reducido ? 'auto' : 'smooth' });
+});
+
+/** Cambia el estado del tablero. Textos en el acto; los puntos viajan hasta su lugar nuevo. */
+function cambiar(nuevo) {
+  Object.assign(e, nuevo, { t: FIN, aro: null }); sel = null; fija = false;
+  escribir();
+  if ('arreglado' in nuevo) {
+    escribirBandeja(); foco = null;
+    if (!cifras().abiertos.some((p) => p.id === clavado)) clavado = null;
+  } else realce.tamiz.fill(0);
+  actualizar(); medir(); PIEZAS.forEach((n) => sucias.add(n)); pedir();
+  if (reducido) fundir();
+}
+for (const b of $$('[data-modo]')) b.addEventListener('click', () => { if (b.dataset.modo !== e.modo) cambiar({ modo: b.dataset.modo }); });
+$('#arreglar').addEventListener('click', () => {
+  cambiar({ arreglado: !e.arreglado });
+  const t = textos(); $('#novedad').textContent = `${e.arreglado ? t.bannerTitulo : 'Arreglos deshechos'}. ${t.titulo}. ${t.bajada}`;
+});
+
+/* ============ Arranque ============ */
+
+if (congelado) {
+  e.t = consulta.has('reposo') ? FIN : limitar(Number(consulta.get('t')) || 0, 0, FIN); B.t = e.t / 1000;
+} else if (reducido) { e.t = FIN; B.t = 2; }
+mostrarMovimiento(); actualizar(); redibujar();
+if (reducido) fundir();
+// Cada vez que una tarjeta cambia de tamaño se mide todo de nuevo. Los tamaños se guardan para no medir de más.
+let huella = '';
+const alCambiarTamano = () => {
+  const h = [densidad(), ...[...PIEZAS.map((n) => L[n].marco), B.marco].map((m) => `${m.clientWidth}x${m.clientHeight}`)].join();
+  if (h !== huella) { huella = h; redibujar(); }
+};
+const observador = new ResizeObserver(alCambiarTamano);
+for (const m of [...PIEZAS.map((n) => L[n].marco), B.marco]) observador.observe(m);
+addEventListener('resize', alCambiarTamano);
+document.fonts.ready.then(redibujar);
+
+if (PRUEBA) window.__tamiz = {
+  estado: () => {
+    const c = cifras();
+    return {
+      t: e.t, modo: e.modo, arreglado: e.arreglado, columna: sel, total: c.total[e.modo], retenidos: c.retenidos, abiertos: c.totalAbiertos, faltantes: c.faltantes, porControl: c.porControl,
+      listas: c.listas, porcentaje: c.porcentaje, normal: c.normal, exceso: c.exceso, registros: DATOS.registros,
+      columnas: c.columnas[e.modo].map((x) => ({ valor: x.valor, puntos: x.puntos, retenidos: sumar(x.retenidos.map(([n]) => n)) })),
+      numeros: Object.fromEntries(PIEZAS.filter((n) => cifraDe(n)).map((n) => [n, cifraDe(n)])),
+      dibujos: { banner: B.dibujos, ...Object.fromEntries(PIEZAS.map((n) => [n, L[n].dibujos])) },
+    };
+  },
+};
