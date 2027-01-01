@@ -73,7 +73,7 @@ main { position: relative; padding: 42px 26px 14px 9px; display: grid; align-con
 .banner h2 { font-size: 15px; line-height: 20px; margin: 5px 0 3px; }
 .banner .asistente { color: var(--lavanda); font-size: 12px; display: flex; align-items: center; gap: 7px; }
 .asistente::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--lavanda); box-shadow: 0 0 8px 1px var(--halo-lavanda); }
-.trama { align-self: stretch; position: relative; overflow: hidden; }
+.trama { align-self: stretch; position: relative; z-index: 3; overflow: hidden; } /* Encima del derrame: así las celdas guardan su color. */
 .trama canvas { position: absolute; left: 0; top: 0; }
 .banner-boton { padding: 16px; min-width: 161px; text-align: right; }
 #arreglar { padding: 7px 14px; border-radius: 99px; background: var(--texto); color: #111; font-weight: 560; line-height: 20px; min-width: 129px; }

@@ -488,6 +488,54 @@ const PINTAR = {
   },
 };
 
+// --- Banner tramado ---
+// Una banda de luz va y viene. Cada celda se prende si la luz supera su umbral, que sale de una tabla fija.
+const BAYER8 = [[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26], [12, 44, 4, 36, 14, 46, 6, 38], [60, 28, 52, 20, 62, 30, 54, 22],
+  [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25], [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]];
+const CICLO = 7, VIVOS = [[.24, 232, 196, 92], [.38, 245, 158, 66], [.48, 240, 88, 88], [.60, 233, 100, 224], [.72, 120, 128, 246], [.90, 110, 205, 225]];
+function colorVivo(u) {
+  if (u <= VIVOS[0][0]) return VIVOS[0].slice(1);
+  const i = VIVOS.findIndex((v) => v[0] >= u); if (i < 0) return VIVOS.at(-1).slice(1);
+  const a = VIVOS[i - 1], b = VIVOS[i], k = (u - a[0]) / (b[0] - a[0]);
+  return [1, 2, 3].map((j) => entre(a[j], b[j], k));
+}
+// El derrame tiene un píxel por celda. La trama es ese mismo dibujo agrandado, con una reja transparente encima.
+const B = { lienzo: $('#lienzo-banner'), derrame: $('#derrame'), marco: $('.trama'), dibujos: 0, t: 0, nx: 0, ny: 0, datos: null, celda: 4 };
+B.c = B.lienzo.getContext('2d'); B.cd = B.derrame.getContext('2d');
+const reja = document.createElement('canvas');
+function medirBanner() {
+  const d = densidad(), m = B.marco.getBoundingClientRect();
+  B.celda = Math.round(4 * d);
+  B.nx = Math.max(1, Math.round(m.width * d / B.celda)); B.ny = Math.max(1, Math.round(m.height * d / B.celda));
+  const w = B.nx * B.celda, h = B.ny * B.celda, aire = Math.max(1, Math.round(d));
+  B.lienzo.width = reja.width = w; B.lienzo.height = reja.height = h;
+  B.lienzo.style.width = `${w / d}px`; B.lienzo.style.height = `${h / d}px`;
+  const r = reja.getContext('2d');
+  for (let x = 1; x <= B.nx; x++) r.fillRect(x * B.celda - aire, 0, aire, h);
+  for (let y = 1; y <= B.ny; y++) r.fillRect(0, y * B.celda - aire, w, aire);
+  B.derrame.width = B.nx; B.derrame.height = B.ny; B.datos = B.cd.createImageData(B.nx, B.ny);
+  // En el celular `main` no tiene caja propia, así que se mide desde donde el navegador ubica el lienzo.
+  const padre = B.derrame.offsetParent.getBoundingClientRect();
+  Object.assign(B.derrame.style, { left: `${m.left - padre.left}px`, top: `${m.top - padre.top}px`, width: `${w / d}px`, height: `${h / d}px` });
+}
+function pintarBanner() {
+  const { nx, ny, datos: { data } } = B, aparece = parte(e.t, 0, 600);
+  for (let f = 0; f < ny; f++) {
+    const Y = f / ny, centro = .5 + .17 * Math.cos(TAU * B.t / CICLO + 1.5 * Y - .5) - .07 * Y;
+    for (let i = 0; i < nx; i++) {
+      const X = i / nx, d = Math.abs(X - centro), luz = (d < .07 ? 1 : Math.exp(-(d - .07) / .085)) * aparece, umbral = (BAYER8[f % 8][i % 8] + .5) / 64, o = (f * nx + i) * 4;
+      if (luz <= umbral) { data[o + 3] = 0; continue; }
+      const [r, v, a] = colorVivo(X + .12 * Y + (umbral - .5) * .05);
+      data[o] = r; data[o + 1] = v; data[o + 2] = a; data[o + 3] = 255 * (luz > .55 ? 1 : .55 + .45 * luz);
+    }
+  }
+  B.cd.putImageData(B.datos, 0, 0);
+  const { c, lienzo: { width: w, height: h } } = B;
+  c.globalCompositeOperation = 'copy'; c.imageSmoothingEnabled = false; c.drawImage(B.derrame, 0, 0, w, h);
+  c.globalCompositeOperation = 'destination-out'; c.drawImage(reja, 0, 0);
+  B.dibujos++;
+}
+
 const FIN = 2000;
 e.cambio = { arreglos: 0, modo: 0 }; e.aro = null; e.t = FIN;
 function pintar(n) {
@@ -495,5 +543,5 @@ function pintar(n) {
   p.c.setTransform(d, 0, 0, d, 0, 0); p.c.globalAlpha = 1; p.c.clearRect(0, 0, p.marco.clientWidth, p.marco.clientHeight);
   PINTAR[n](p.c, p.g, e.t); p.dibujos++;
 }
-medir(); PIEZAS.forEach(pintar);
-document.fonts.ready.then(() => { medir(); PIEZAS.forEach(pintar); });
+const todo = () => { medir(); medirBanner(); PIEZAS.forEach(pintar); pintarBanner(); };
+todo(); document.fonts.ready.then(todo);
