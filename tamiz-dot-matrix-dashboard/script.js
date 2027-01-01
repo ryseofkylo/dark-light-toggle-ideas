@@ -288,21 +288,207 @@ function reloj(c, w, t) {
   for (let h = 0; h < 12; h++) if (h % 3) punto(c, cx + 96 * Math.cos(ang(h * 60)), cy + 96 * Math.sin(ang(h * 60)), 1, BLANCO, .35);
 }
 
-/* ============ 4. Lienzos ============ */
-const textos = textosDeNumeros(), FIN = 2600;
-const PIEZAS = {
-  tamiz(c, w, t) { const { alturas, retenidos } = columnasDe('hoy'); porElTamiz(c, w, t, { alturas, mal: i => +(i in retenidos) }); numero(c, textos.tamiz, w - 76, 19, 3.6, t, 150); },
-  medidor(c, w, t) { const q = calcular(); medidor(c, w, t, q.listas / q.cuentas); numero(c, textos.medidor, w / 2 + 13, 149, 5.6, t, 200); numero(c, '%', w / 2 + 31, 171, 2.4, t, 200, { a: .55, brillo: false }); },
-  faltantes(c, w, t) { faltantes(c, w, t); numero(c, textos.faltantes, w - 16, 18, 3.6, t, 500); },
-  controles(c, w, t) { controles(c, w, t); numero(c, textos.controles, w - 66, 18, 3.6, t, 600); },
-  corrida(c, w, t) { reloj(c, w, t); numero(c, textos.corrida, w - 44, 18, 3.6, t, 900); },
-};
-const vigia = new ResizeObserver(cambios => cambios.forEach(({ target }) => pintar(target)));
-function pintar(tarjeta) {
-  const canvas = tarjeta.querySelector('canvas'), c = canvas.getContext('2d'), d = Math.min(2, devicePixelRatio), w = tarjeta.clientWidth;
-  canvas.width = Math.round(w * d); canvas.height = Math.round(tarjeta.clientHeight * d);
-  c.setTransform(d, 0, 0, d, 0, 0);
-  PIEZAS[tarjeta.id](c, w, FIN);
+// ---------- banner: celdas de 4 px. 'derrame' es el contexto de otro canvas de columnas x filas píxeles ----------
+const BAYER8 = [[0,32,8,40,2,34,10,42],[48,16,56,24,50,18,58,26],[12,44,4,36,14,46,6,38],[60,28,52,20,62,30,54,22],
+  [3,35,11,43,1,33,9,41],[51,19,59,27,49,17,57,25],[15,47,7,39,13,45,5,37],[63,31,55,23,61,29,53,21]];
+const TONOS = [[.24,232,196,92],[.38,245,158,66],[.48,240,88,88],[.60,233,100,224],[.72,120,128,246],[.90,110,205,225]];
+function tono(u) {
+  let i = 1; while (i < TONOS.length - 1 && u > TONOS[i][0]) i++;
+  const A = TONOS[i - 1], B = TONOS[i], f = lim((u - A[0]) / (B[0] - A[0]));
+  return `rgb(${[1, 2, 3].map(k => Math.round(A[k] + (B[k] - A[k]) * f))})`;
 }
-document.querySelectorAll('.tarjeta').forEach(t => vigia.observe(t));
-escribirTextos();
+function banner(c, derrame, t, columnas = 122, filas = 28) {
+  const s = t / 1000, entra = tramo(t, 0, 600);
+  c.clearRect(0, 0, columnas * 4, filas * 4); derrame.clearRect(0, 0, columnas, filas);
+  for (let j = 0; j < filas; j++) for (let i = 0; i < columnas; i++) {
+    const X = i / columnas, Y = j / filas;
+    const centro = .50 + .17 * Math.cos(2 * Math.PI * s / 7 + 1.5 * Y - .5) - .07 * Y;
+    const d = Math.abs(X - centro), luz = (d < .07 ? 1 : Math.exp(-(d - .07) / .085)) * entra;
+    const umbral = (BAYER8[j % 8][i % 8] + .5) / 64;
+    if (luz <= umbral) continue;
+    c.fillStyle = derrame.fillStyle = tono(X + .12 * Y + (umbral - .5) * .05);
+    c.globalAlpha = luz > .55 ? 1 : .55 + .45 * luz; c.fillRect(i * 4, j * 4, 3, 3);
+    derrame.globalAlpha = luz * luz; derrame.fillRect(i, j, 1, 1);
+  }
+  c.globalAlpha = derrame.globalAlpha = 1;
+}
+
+/* ============ 4. Lienzos y animación ============ */
+
+const FIN = 2600, QUIETO = 1200;                                        // fin de la entrada, e instante del banner quieto
+const consulta = new URLSearchParams(location.search), prueba = consulta.get('test') === '1';
+// Modo de prueba: un instante fijo para la entrada y otro para el banner.
+const fijoEntrada = !prueba ? null : consulta.has('reposo') ? FIN : consulta.has('t') ? Math.max(0, +consulta.get('t') || 0) : null;
+const fijoBanner = prueba && consulta.has('reposo') ? QUIETO : fijoEntrada;
+
+// Movimiento reducido: solo si el sistema lo pide y la persona apretó el botón.
+const CLAVE = 'tamiz-reducir', pideMenos = matchMedia('(prefers-reduced-motion: reduce)');
+let elegido = false;
+try { elegido = localStorage.getItem(CLAVE) === '1'; } catch { /* sin almacenamiento, no se recuerda */ }
+const reducido = () => pideMenos.matches && elegido;
+
+// Qué señala la persona en "Por el tamiz": columna fija, bajo el ratón o con el teclado. 'fila' es un problema de la bandeja.
+const senal = { fijo: null, raton: null, teclado: null, fila: null, filaFija: null, aro: null };
+const columnaSenalada = () => senal.fijo ?? senal.raton ?? senal.teclado;
+
+// Valores que viajan de un estado a otro. 'dibujado' es el período que está en pantalla: cambia cuando las columnas están abajo.
+const viaje = { arreglo: 0, cuentas: 0, altura: 1, sombra: 0, luces: new Array(48).fill(0), dibujado: 'hoy' };
+/** Acerca objeto[clave] a su meta a ritmo parejo. Devuelve si se movió. */
+function acercar(objeto, clave, meta, dt, dura) {
+  const v = objeto[clave]; if (v === meta) return false;
+  const salto = reducido() ? 1 : dt / dura;
+  objeto[clave] = v < meta ? Math.min(meta, v + salto) : Math.max(meta, v - salto);
+  return true;
+}
+
+const memoria = {};
+const columnas = (modo, arreglado) => memoria[modo + arreglado] ??= columnasDe(modo, arreglado);
+
+// Números de puntos de cada tarjeta. derecha: distancia al borde. 'cambio' es cuándo cambió, y entonces vuelve a girar.
+const NUMEROS = {
+  tamiz: { derecha: 76, y: 19, inicio: 150 }, medidor: { inicio: 200 }, faltantes: { derecha: 16, y: 18, inicio: 500 },
+  controles: { derecha: 66, y: 18, inicio: 600 }, corrida: { derecha: 44, y: 18, inicio: 900 },
+};
+const GIRO = 600;                                                       // lo que tarda un número en cambiar
+const pasoNumero = w => w < 300 ? 3 : 3.6;
+function dibujarNumero(id, c, w, t, ahora) {
+  const n = NUMEROS[id], giro = n.cambio === undefined ? null : ahora - n.cambio;
+  const pintar = (texto, x, y, paso, opciones) => giro === null ? numero(c, texto, x, y, paso, t, n.inicio, opciones)
+    : numero(c, texto, x, y, paso, giro, 0, { ...opciones, dura: GIRO });
+  if (id === 'medidor') { pintar(n.texto, w / 2 + 13, 149, 5.6); pintar('%', w / 2 + 31, 171, 2.4, { a: .55, brillo: false }); return; }
+  const paso = pasoNumero(w);
+  pintar(n.texto, w - n.derecha, n.y + 7 * (3.6 - paso), paso);
+}
+
+// Una pieza por tarjeta. fin: cuándo termina su entrada. Después se redibuja solo si cambia.
+const PIEZAS = {
+  tamiz: { fin: 1200, dibujar(c, w, t, ahora) {
+    const { dibujado: modo, arreglo, altura, luces, sombra } = viaje, antes = columnas(modo, false), despues = columnas(modo, true);
+    const sube = altura * altura * (3 - 2 * altura), alturas = antes.alturas.map(h => Math.max(1, Math.round(h * sube)));
+    const mal = i => mezclar(+(i in antes.retenidos), +(i in despues.retenidos), arreglo);
+    porElTamiz(c, w, t, { alturas, mal, luz: i => luces[i], sombra });
+    if (senal.aro) { const { i, desde } = senal.aro; aro(c, xTamiz(w, alturas.length, i), yTamiz(alturas[i]), lim((ahora - desde) / 450), tinte(mal(i))); }
+  } },
+  medidor: { fin: 1200, dibujar(c, w, t) { medidor(c, w, t, mezclar(calcular(false).listas, calcular(true).listas, frena(viaje.cuentas)) / DATOS.cuentas.total); } },
+  faltantes: { fin: 2000, dibujar: faltantes },
+  controles: { fin: FIN, dibujar(c, w, t) {
+    const antes = calcular(false).porControl, despues = calcular(true).porControl;
+    controles(c, w, t, { mal: j => mezclar(+!!antes[j], +!!despues[j], viaje.arreglo) });
+  } },
+  corrida: { fin: 2000, dibujar: reloj },
+};
+for (const [id, pieza] of Object.entries(PIEZAS)) {
+  const nodo = document.getElementById(id), canvas = nodo.querySelector('canvas');
+  Object.assign(pieza, { nodo, canvas, c: canvas.getContext('2d'), ancho: 0, alto: 0, sucia: true, lista: false, dibujos: 0 });
+}
+const ensuciar = (...ids) => { for (const id of ids) PIEZAS[id].sucia = true; };
+
+const trama = { nodo: $('.trama'), canvas: $('#lienzo-banner'), derrame: $('#lienzo-derrame'), columnas: 0, visible: true, sucia: true, ultimo: -Infinity, dibujos: 0 };
+trama.c = trama.canvas.getContext('2d'); trama.cDerrame = trama.derrame.getContext('2d');
+
+let arranque = null, previo = null, pedido = 0;
+const densidad = () => Math.min(2, Math.max(1, devicePixelRatio || 1));
+const tiempoEntrada = ahora => fijoEntrada ?? (reducido() ? FIN : Math.min(FIN, ahora - (arranque ?? ahora)));
+
+function dibujarPieza(id, ahora) {
+  const p = PIEZAS[id], t = tiempoEntrada(ahora); if (!p.ancho) return;
+  p.c.clearRect(0, 0, p.ancho, p.alto);
+  p.dibujar(p.c, p.ancho, t, ahora); dibujarNumero(id, p.c, p.ancho, t, ahora);
+  p.sucia = false; p.lista = t >= p.fin; p.dibujos++;
+}
+function dibujarBanner(ahora) {
+  if (!trama.columnas) return;
+  banner(trama.c, trama.cDerrame, fijoBanner ?? (reducido() ? QUIETO : ahora - arranque), trama.columnas);
+  trama.sucia = false; trama.ultimo = ahora; trama.dibujos++;
+}
+
+/** Mueve lo que esté en viaje y marca las tarjetas que cambian. Devuelve si todavía falta. */
+function avanzar(dt, ahora) {
+  const meta = +estado.arreglado; let sigue = false;
+  const mover = (cambio, ...ids) => { if (cambio) { sigue = true; ensuciar(...ids); } };
+  mover(acercar(viaje, 'arreglo', meta, dt, 300), 'tamiz', 'controles');
+  mover(acercar(viaje, 'cuentas', meta, dt, 700), 'medidor');
+
+  if (viaje.dibujado !== estado.modo) {
+    mover(true, 'tamiz');
+    if (!acercar(viaje, 'altura', 0, dt, 250)) { viaje.dibujado = estado.modo; viaje.luces.fill(0); viaje.sombra = 0; }
+  } else mover(acercar(viaje, 'altura', 1, dt, 250), 'tamiz');
+
+  let foco = null;
+  if (viaje.dibujado === estado.modo) {
+    const problema = DATOS.problemas[senal.fila ?? senal.filaFija];
+    foco = columnaSenalada() ?? (problema?.columna === undefined ? null : columnaEn(estado.modo, problema.columna));
+  }
+  mover(acercar(viaje, 'sombra', +(foco !== null), dt, 150), 'tamiz');
+  for (let i = 0; i < viaje.luces.length; i++) mover(acercar(viaje.luces, i, +(i === foco), dt, 150), 'tamiz');
+  if (senal.aro) { mover(true, 'tamiz'); if (ahora - senal.aro.desde > 450) senal.aro = null; }
+  for (const [id, n] of Object.entries(NUMEROS)) if (n.girando) { mover(true, id); n.girando = ahora - n.cambio < GIRO; }
+  return sigue;
+}
+
+function cuadro(ahora) {
+  pedido = 0;
+  if (arranque === null) arranque = ahora;
+  const dt = previo === null ? 0 : Math.min(ahora - previo, 100);
+  const sigue = avanzar(dt, ahora);
+  let falta = false;
+  for (const id in PIEZAS) {
+    const p = PIEZAS[id];
+    if (p.sucia || (!p.lista && fijoEntrada === null)) dibujarPieza(id, ahora);
+    falta ||= !p.lista && fijoEntrada === null;
+  }
+  const anda = fijoBanner === null && !reducido() && trama.visible;
+  if (trama.sucia || (anda && ahora - trama.ultimo >= 32)) dibujarBanner(ahora);   // 30 cuadros por segundo
+  if (!falta && ahora - arranque >= FIN && fijoEntrada === null) document.body.classList.add('quieto');
+  previo = ahora;
+  if (sigue || falta || anda || (fijoEntrada === null && !document.body.classList.contains('quieto'))) pedir(); else previo = null;
+}
+function pedir() { if (!pedido && !document.hidden) pedido = requestAnimationFrame(cuadro); }
+
+// El tamaño manda: al cambiar, el lienzo se rehace y se dibuja en el acto, así nunca se ve vacío.
+function medir() {
+  const d = densidad(), ahora = performance.now();
+  for (const id in PIEZAS) {
+    const p = PIEZAS[id], w = p.nodo.clientWidth, h = p.nodo.clientHeight;
+    if (w === p.ancho && h === p.alto && d === p.densidad) continue;
+    Object.assign(p, { ancho: w, alto: h, densidad: d });
+    p.canvas.width = Math.round(w * d); p.canvas.height = Math.round(h * d); p.c.setTransform(d, 0, 0, d, 0, 0);
+    reservarTitulo(id); dibujarPieza(id, ahora);
+  }
+  const n = Math.floor(trama.nodo.clientWidth / 4);
+  if (n === trama.columnas && d === trama.densidad) return;
+  Object.assign(trama, { columnas: n, densidad: d, sucia: true });
+  trama.canvas.width = n * 4 * d; trama.canvas.height = 112 * d; trama.c.setTransform(d, 0, 0, d, 0, 0);
+  trama.derrame.width = n; trama.derrame.height = 28;
+  for (const c of [trama.canvas, trama.derrame]) { c.style.width = `${n * 4}px`; c.style.height = '112px'; }
+  if (arranque !== null) dibujarBanner(ahora);
+  pedir();
+}
+/** Le dice al título cuánto lugar ocupa su número, para que corte el renglón antes de pisarlo. */
+function reservarTitulo(id) {
+  const n = NUMEROS[id], { ancho, nodo } = PIEZAS[id];
+  if (n.derecha && ancho) nodo.style.setProperty('--libre', `${Math.ceil(n.derecha + anchoNumero(n.texto, pasoNumero(ancho)) - 6)}px`);
+}
+
+/** Lleva el tablero al estado actual: textos, números y dibujos. */
+function actualizar() {
+  escribirTextos();
+  for (const [id, texto] of Object.entries(textosDeNumeros())) {
+    const n = NUMEROS[id]; if (n.texto === texto) continue;
+    if (n.texto !== undefined) { n.cambio = performance.now(); n.girando = true; if (reducido()) n.cambio -= GIRO; ensuciar(id); }
+    n.texto = texto; reservarTitulo(id);
+  }
+  pedir();
+}
+
+actualizar();
+if (reducido()) document.body.classList.add('quieto', 'fundido');
+if (fijoEntrada !== null) {
+  if (fijoEntrada >= FIN) document.body.classList.add('quieto');
+  else for (const a of document.getAnimations()) { a.pause(); a.currentTime = fijoEntrada; }
+}
+const vigia = new ResizeObserver(medir);
+[...Object.values(PIEZAS), trama].forEach(p => vigia.observe(p.nodo));
+addEventListener('resize', medir);                                      // también al cambiar el zoom o de monitor
+new IntersectionObserver(([e]) => { trama.visible = e.isIntersecting; pedir(); }).observe(trama.nodo);
+document.addEventListener('visibilitychange', () => { previo = null; if (document.hidden) { cancelAnimationFrame(pedido); pedido = 0; } else pedir(); });
