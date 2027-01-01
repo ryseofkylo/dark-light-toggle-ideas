@@ -28,6 +28,12 @@ Un interruptor claro/oscuro entre un sol y un agujero negro. [Probarlo](https://
 
 Un interruptor claro/oscuro con forma de gota de agua, y partículas que forman la luna y el sol. [Probarlo](https://ryseofkylo.github.io/ui-lab/dark-light-toggle-swarm/) · [Código](dark-light-toggle-swarm/)
 
+### [Tamiz](tamiz-dot-matrix-dashboard/)
+
+[![Un tablero oscuro con columnas, un medidor y un reloj hechos de puntos blancos, con algunos en naranja](tamiz-dot-matrix-dashboard/captura.jpg)](https://ryseofkylo.github.io/ui-lab/tamiz-dot-matrix-dashboard/)
+
+Un tablero de control de datos dibujado con puntos de luz. [Probarlo](https://ryseofkylo.github.io/ui-lab/tamiz-dot-matrix-dashboard/) · [Código](tamiz-dot-matrix-dashboard/)
+
 ## Agregar un experimento
 
 1. Crear una carpeta en la raíz, en minúsculas y con guiones. El nombre queda en la dirección de la página.
