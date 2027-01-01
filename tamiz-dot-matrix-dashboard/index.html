@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#141415" />
+    <meta name="description" content="Un tablero de control de datos dibujado con puntos de luz." />
+    <title>Tamiz</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <svg hidden>
+      <symbol id="i-inicio" viewBox="0 0 16 16"><path d="M2.5 7 8 2.5 13.5 7v6.5h-4v-4h-3v4h-4z" fill="currentColor"/></symbol>
+      <symbol id="i-flujo" viewBox="0 0 16 16"><path d="M4 3v8.5a1.5 1.5 0 0 0 1.5 1.5H9M4 7h5"/><path d="M9.5 5.5h3v3h-3zM9.5 11.5h3v3h-3zM2.5 1.5h3v2h-3z"/></symbol>
+      <symbol id="i-base" viewBox="0 0 16 16"><path d="M2.5 4c0-1.1 2.5-2 5.5-2s5.5.9 5.5 2-2.5 2-5.5 2-5.5-.9-5.5-2zM2.5 4v8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/></symbol>
+      <symbol id="i-tabla" viewBox="0 0 16 16"><path d="M2 3h12v10H2zM2 6.5h12M6.5 6.5V13"/></symbol>
+      <symbol id="i-reglas" viewBox="0 0 16 16"><path d="m2 4.5 1.2 1.2L5.5 3.3M2 11l1.2 1.2L5.5 9.8M8 4.5h6M8 11h6"/></symbol>
+      <symbol id="i-codigo" viewBox="0 0 16 16"><path d="M5.5 2.5h-2v11h2M10.5 2.5h2v11h-2"/></symbol>
+      <symbol id="i-historial" viewBox="0 0 16 16"><path d="M2.5 3v3h3M2.8 6A5.7 5.7 0 1 1 2.3 9M8 5v3.3l2.2 1.3"/></symbol>
+      <symbol id="i-ayuda" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.7 1.7 0 1 1 2.5 1.5c-.5.3-.8.6-.8 1.2M8 11.2v.1"/></symbol>
+      <symbol id="i-ajustes" viewBox="0 0 16 16"><path d="M8 1.8 13.4 4.9v6.2L8 14.2 2.6 11.1V4.9z"/><circle cx="8" cy="8" r="2"/></symbol>
+      <symbol id="i-lupa" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.4 10.4 3.1 3.1"/></symbol>
+      <symbol id="i-campana" viewBox="0 0 16 16"><path d="M8 2a4 4 0 0 0-4 4v3l-1.3 2.5h10.6L12 9V6a4 4 0 0 0-4-4zM6.6 13.5h2.8"/></symbol>
+      <symbol id="i-chispa" viewBox="0 0 16 16"><path d="M8 2c.5 3.5 2.5 5.5 6 6-3.5.5-5.5 2.5-6 6-.5-3.5-2.5-5.5-6-6 3.5-.5 5.5-2.5 6-6z" fill="currentColor"/></symbol>
+      <symbol id="i-bajar" viewBox="0 0 16 16"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></symbol>
+    </svg>
+
+    <main>
+      <!-- Decorativa: ninguna parte se puede apretar. -->
+      <div class="barra" aria-hidden="true">
+        <!-- Cada tramo mínimo con punta redonda es un punto de radio 1,5. -->
+        <svg class="logo" viewBox="0 0 19 19"><path d="M5.5 1.5h.01m3.99 0h.01m3.99 0h.01M1.5 5.5h.01m3.99 0h.01m3.99 0h.01m3.99 0h.01m3.99 0h.01M1.5 9.5h.01m3.99 0h.01m7.99 0h.01m3.99 0h.01M1.5 13.5h.01m3.99 0h.01m3.99 0h.01m3.99 0h.01m3.99 0h.01M5.5 17.5h.01m3.99 0h.01m3.99 0h.01"/><path class="centro" d="M9.5 9.5h.01"/></svg>
+        <span class="icono activo"><svg><use href="#i-inicio"/></svg></span>
+        <span class="icono aviso"><svg><use href="#i-flujo"/></svg></span>
+        <span class="icono"><svg><use href="#i-base"/></svg></span>
+        <span class="icono"><svg><use href="#i-tabla"/></svg></span>
+        <span class="icono"><svg><use href="#i-reglas"/></svg></span>
+        <span class="icono"><svg><use href="#i-codigo"/></svg></span>
+        <span class="icono"><svg><use href="#i-historial"/></svg></span>
+        <span class="icono abajo"><svg><use href="#i-ayuda"/></svg></span>
+        <span class="icono"><svg><use href="#i-ajustes"/></svg></span>
+        <span class="avatar">V</span>
+      </div>
+
+      <header class="encabezado">
+        <div>
+          <h1 id="titulo">3 cosas frenan el cierre</h1>
+          <p id="bajada">1.633 de 2.418.306 registros están retenidos, para que nada malo llegue a tus informes.</p>
+        </div>
+        <div class="mandos">
+          <button id="movimiento" type="button" aria-pressed="false" hidden>Reducir movimiento</button>
+          <div class="selector" role="group" aria-label="Período de Por el tamiz">
+            <button type="button" data-modo="hoy" aria-pressed="true">Hoy</button>
+            <button type="button" data-modo="semana" aria-pressed="false">7 días</button>
+          </div>
+          <svg class="suelto" aria-hidden="true"><use href="#i-lupa"/></svg>
+          <svg class="suelto" aria-hidden="true"><use href="#i-campana"/></svg>
+        </div>
+      </header>
+
+      <section class="banner" aria-labelledby="banner-titulo">
+        <div class="banner-texto">
+          <p class="asistente"><svg aria-hidden="true"><use href="#i-chispa"/></svg>Encontrado mientras no estabas</p>
+          <h2 id="banner-titulo">Dos de estos ya se pueden arreglar</h2>
+          <p class="banner-bajada">Un reintento de Faro causó los repetidos. Bazar solo renombró una columna.</p>
+        </div>
+        <button id="arreglar" type="button">Aplicar arreglos</button>
+        <div class="trama" aria-hidden="true">
+          <canvas id="lienzo-banner" aria-hidden="true"></canvas>
+          <canvas id="lienzo-derrame" aria-hidden="true"></canvas>
+        </div>
+      </section>
+
+      <section class="bandeja" aria-labelledby="bandeja-titulo">
+        <h2 id="bandeja-titulo">Bandeja</h2>
+        <div class="grupos">
+          <section class="grupo" aria-labelledby="g-frenan">
+            <h3 id="g-frenan">Frenan el cierre de diciembre <span id="cuenta-frenan">· 3</span></h3>
+            <ul id="lista-frenan">
+              <li><button type="button" class="fila" style="--n: 0" data-problema="faro" aria-pressed="false" aria-current="true">
+                <i class="alerta"></i><i class="avatar">V</i>
+                <span><strong>Faro mandó los cobros dos veces</strong><small>412 retenidos, llegaron 02:14</small><small class="aprobado">Lo aprobaste vos, recién</small></span>
+              </button></li>
+              <li><button type="button" class="fila" style="--n: 1" data-problema="bazar" aria-pressed="false">
+                <i class="alerta"></i><i class="avatar">V</i>
+                <span><strong>Bazar renombró una columna</strong><small>1.204 retenidos, hace 40 min</small><small class="aprobado">Lo aprobaste vos, recién</small></span>
+              </button></li>
+              <li><button type="button" class="fila" style="--n: 2" data-problema="lumen" aria-pressed="false">
+                <i class="alerta"></i><span><strong>Faltan 38 movimientos</strong><small>Banco Lumen, 30 dic</small></span>
+              </button></li>
+            </ul>
+          </section>
+          <section class="grupo" aria-labelledby="g-esperan">
+            <h3 id="g-esperan">Pueden esperar <span>· 1</span></h3>
+            <ul>
+              <li><button type="button" class="fila" style="--n: 3" data-problema="giral" aria-pressed="false">
+                <i class="alerta"></i><span><strong>17 transferencias sin moneda</strong><small>Giral, retenidas desde 09:20</small></span>
+              </button></li>
+            </ul>
+          </section>
+          <section class="grupo liso" aria-labelledby="g-resueltos">
+            <h3 id="g-resueltos">Resueltos hace poco</h3>
+            <ul id="lista-resueltos">
+              <li class="fila" style="--n: 4"><i class="avatar" aria-hidden="true">J</i><span><strong>Reintegros con fecha en texto</strong><small>Lo aprobó Julia, ayer</small></span></li>
+              <li class="fila" style="--n: 5"><i class="avatar" aria-hidden="true">T</i><span><strong>Archivo de sueldos vacío</strong><small>Tomás lo pidió de nuevo, 30 dic</small></span></li>
+              <li class="fila" style="--n: 6"><i class="avatar" aria-hidden="true">V</i><span><strong>6 facturas contadas dos veces</strong><small>Lo aprobaste vos, 29 dic</small></span></li>
+            </ul>
+          </section>
+        </div>
+        <p class="equipo">Finanzas Cumbre<svg aria-hidden="true"><use href="#i-bajar"/></svg></p>
+      </section>
+
+      <section class="tarjeta" id="tamiz" aria-labelledby="t-tamiz">
+        <canvas aria-hidden="true"></canvas>
+        <h2 id="t-tamiz">Por el tamiz, <span data-de="hoy">últimas 24 horas</span><span data-de="semana" hidden>últimos 7 días</span></h2>
+        <p class="unidad" aria-hidden="true">registros</p>
+        <p class="oculto" id="palabras-tamiz"></p>
+        <div id="grafico" tabindex="0" role="slider" aria-label="Columnas de Por el tamiz" aria-describedby="palabras-tamiz" aria-valuemin="1" aria-valuemax="48" aria-valuenow="1"></div>
+        <!-- --p es la columna dividida por la última: 0 a la izquierda, 1 a la derecha. -->
+        <div class="eje" data-de="hoy" aria-hidden="true"><span style="--p: 0">12:00</span><span style="--p: .2553">18:00</span><span style="--p: .5106">00:00</span><span style="--p: .766">06:00</span><span style="--p: 1">Ahora</span></div>
+        <div class="eje" data-de="semana" aria-hidden="true" hidden><span style="--p: 0">25 dic</span><span style="--p: .2927">27 dic</span><span style="--p: .5854">29 dic</span><span style="--p: .878">31 dic</span><span style="--p: 1">Ahora</span></div>
+        <p class="leyenda"><span><i></i>Pasó</span><span><i class="naranja"></i>Algo retenido</span><span id="escala">1 punto son unos 8.000 registros</span></p>
+        <div class="cartel" aria-hidden="true" hidden></div>
+      </section>
+
+      <section class="tarjeta" id="medidor" aria-labelledby="t-medidor">
+        <canvas aria-hidden="true"></canvas>
+        <h2 id="t-medidor">Listo para cerrar</h2>
+        <p class="unidad">Vence mié 6 ene</p>
+        <p class="oculto" id="palabras-medidor"></p>
+        <p class="bajo-cifra" id="cuentas">26 de 30 cuentas</p>
+        <p class="pie" id="pie-medidor">4 cuentas esperan por 3 problemas</p>
+      </section>
+
+      <section class="tarjeta" id="faltantes" aria-labelledby="t-faltantes">
+        <canvas aria-hidden="true"></canvas>
+        <h2 id="t-faltantes">Movimientos faltantes</h2>
+        <p class="oculto" id="palabras-faltantes"></p>
+        <div class="eje" aria-hidden="true"><span style="--p: 0">3 dic</span><span style="--p: .5172">18 dic</span><span style="--p: 1">1 ene</span></div>
+        <p class="pie"><i class="aro"></i>Banco Lumen se cortó el 30 dic</p>
+      </section>
+
+      <section class="tarjeta" id="controles" aria-labelledby="t-controles">
+        <canvas aria-hidden="true"></canvas>
+        <h2 id="t-controles">Atrapado por cada control</h2>
+        <p class="unidad" aria-hidden="true">abiertos</p>
+        <p class="oculto" id="palabras-controles"></p>
+        <ul class="filas-control">
+          <li style="--j: 0"><span>Faltantes</span> <b>38</b></li>
+          <li style="--j: 1"><span>Inválidos</span> <b>17</b></li>
+          <li style="--j: 2"><span>Duplicados</span> <b>412</b></li>
+          <li style="--j: 3"><span>Esquema</span> <b>1.204</b></li>
+          <li style="--j: 4"><span>Proceso</span> <b>0</b></li>
+        </ul>
+        <div class="eje" aria-hidden="true"><span style="--p: 0">19 dic</span><span style="--p: 1">1 ene</span></div>
+      </section>
+
+      <section class="tarjeta" id="corrida" aria-labelledby="t-corrida">
+        <canvas aria-hidden="true"></canvas>
+        <h2 id="t-corrida">Corrida nocturna</h2>
+        <p class="unidad" aria-hidden="true">min</p>
+        <p class="oculto" id="palabras-corrida"></p>
+        <div aria-hidden="true"><span class="hora" style="--x: 0; --y: -1">12</span><span class="hora" style="--x: 1; --y: 0">3</span><span class="hora" style="--x: 0; --y: 1">6</span><span class="hora" style="--x: -1; --y: 0">9</span></div>
+        <p class="pie" id="pie-corrida">41 min más que lo normal, casi todo por el reintento de Faro.</p>
+      </section>
+    </main>
+
+    <p class="oculto" id="novedad" aria-live="polite"></p>
+    <script src="script.js"></script>
+  </body>
+</html>
