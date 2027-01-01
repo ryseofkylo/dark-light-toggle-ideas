@@ -19,6 +19,7 @@ button { font: inherit; font-weight: 560; color: inherit; padding: 0; border: 0;
 svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 symbol [fill] { stroke: none; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#novedad { top: 0; } /* abajo de todo sumaría un píxel de alto */
 
 /* ---------- Grilla. Referencia: 1600x900. Las separaciones son columnas propias o márgenes. ---------- */
 main {
@@ -148,3 +149,49 @@ button.fila:hover { background: #222224; }
 .cartel strong, .cartel span { display: block; }
 .cartel strong { color: var(--texto); }
 .cartel .retenido { color: var(--naranja); }
+
+/* ---------- Movimiento reducido: la entrada es un fundido ---------- */
+.fundido canvas { animation: fundido 400ms ease-out backwards; }
+@keyframes fundido { from { opacity: 0; } }
+
+/* ---------- Pantallas ---------- */
+@media (max-width: 1439px) {
+  .encabezado p { color: #a2a2a7; } /* acá la bajada llega hasta la luz del banner: el gris sube para no perder contraste */
+}
+@media (max-width: 1199px) {
+  main { min-height: 0; grid-template-columns: 16px minmax(0, 1fr) 12px minmax(0, 1fr) 16px; grid-template-rows: none; padding-bottom: 16px; }
+  .barra { display: none; }
+  .bandeja { grid-area: 1 / 1 / 2 / -1; padding: 24px 16px 16px; }
+  .bandeja > h2 { margin-bottom: 12px; }
+  .grupos { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .grupo.liso { margin-top: 0; }
+  .equipo { padding-top: 12px; }
+  .encabezado { grid-area: 2 / 2 / 3 / 5; margin-left: 0; padding: 24px 0 12px; }
+  .banner { grid-area: 3 / 2 / 4 / 5; min-height: 113px; }
+  #tamiz { grid-area: 4 / 2 / 5 / 5; margin-top: 12px; }
+  #medidor { grid-area: 5 / 2 / 6 / 3; margin-top: 12px; }
+  #faltantes { grid-area: 5 / 4 / 6 / 5; margin: 12px 0 0; }
+  #controles { grid-area: 6 / 2 / 7 / 3; margin: 12px 0 0; }
+  #corrida { grid-area: 6 / 4 / 7 / 5; margin: 12px 0 0; }
+}
+@media (max-width: 759px) {
+  main { display: flex; flex-direction: column; gap: 12px; padding: 20px max(16px, env(safe-area-inset-right)) 20px max(16px, env(safe-area-inset-left)); }
+  .encabezado { flex-direction: column; align-items: stretch; gap: 14px; padding: 0; }
+  .mandos { height: auto; flex-wrap: wrap; }
+  .mandos .suelto:first-of-type { margin-left: auto; }
+  .banner-texto { width: auto; padding-right: 16px; padding-bottom: 14px; }
+  #arreglar { position: static; translate: none; margin: 0 16px 18px; }
+  .trama { position: relative; left: 0; right: 0; }
+  #lienzo-banner { border-radius: 0 0 10px 10px; }
+  .bandeja { padding: 16px 10px 12px; border-radius: 10px; }
+  .bandeja > h2 { padding-left: 10px; }
+  .grupos { grid-template-columns: minmax(0, 1fr); }
+  .tarjeta, #tamiz, #medidor, #faltantes, #controles, #corrida { margin: 0; flex: none; }
+  .leyenda span:last-child { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  #tamiz .eje[data-de='semana'] span:nth-child(4) { translate: calc(-100% + 5px) 0; } /* si no, toca a "Ahora" */
+}
+@media (max-width: 759px), (pointer: coarse) {
+  .selector button, #movimiento, #arreglar { min-height: 44px; min-width: 64px; padding-left: 16px; padding-right: 16px; }
+}
