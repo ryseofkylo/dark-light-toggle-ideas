@@ -190,7 +190,7 @@ button.fila:hover { background: #222224; }
   .leyenda span:last-child { margin-left: 0; }
 }
 @media (max-width: 600px) {
-  #tamiz .eje[data-de='semana'] span:nth-child(4) { translate: calc(-100% + 5px) 0; } /* si no, toca a "Ahora" */
+  #tamiz .eje[data-de='semana'] span:nth-child(4) { translate: calc(-100% + 1px) 0; } /* si no, toca a "Ahora" */
 }
 @media (max-width: 759px), (pointer: coarse) {
   .selector button, #movimiento, #arreglar { min-height: 44px; min-width: 64px; padding-left: 16px; padding-right: 16px; }
