@@ -492,3 +492,148 @@ const vigia = new ResizeObserver(medir);
 addEventListener('resize', medir);                                      // también al cambiar el zoom o de monitor
 new IntersectionObserver(([e]) => { trama.visible = e.isIntersecting; pedir(); }).observe(trama.nodo);
 document.addEventListener('visibilitychange', () => { previo = null; if (document.hidden) { cancelAnimationFrame(pedido); pedido = 0; } else pedir(); });
+
+/* ============ 5. Interacción ============ */
+
+// ---------- cartel de "Por el tamiz" ----------
+let ultima = 0;                                                         // dónde quedó el teclado la última vez
+const grafico = $('#grafico'), cartel = $('.cartel');
+const cantidadColumnas = () => columnas(estado.modo, estado.arreglado).valores.length;
+
+/** Lo que se dice de una columna: horario, revisados y una línea por cada motivo de retención. */
+function detalle(i) {
+  const { valores, retenidos } = columnas(estado.modo, estado.arreglado);
+  return { horario: horario(estado.modo, i), revisados: `${cifra(valores[i])} revisados`, retenidos: (retenidos[i] ?? []).map(detalleRetenido) };
+}
+/** Muestra el cartel de la columna señalada, o lo esconde si no hay ninguna. */
+function senalar() {
+  const i = columnaSenalada();
+  cartel.hidden = i === null;
+  if (i !== null) {
+    const d = detalle(i), linea = (etiqueta, texto, clase = '') => Object.assign(document.createElement(etiqueta), { textContent: texto, className: clase });
+    cartel.replaceChildren(linea('strong', d.horario), linea('span', d.revisados),
+      ...(d.retenidos.length ? d.retenidos.map(r => linea('span', r, 'retenido')) : [linea('span', 'Nada retenido')]));
+    grafico.setAttribute('aria-valuenow', i + 1);
+    grafico.setAttribute('aria-valuetext', [d.horario, d.revisados, ...(d.retenidos.length ? d.retenidos : ['nada retenido'])].join(', '));
+    ubicarCartel(i);
+  }
+  pedir();
+}
+/** Al costado de la columna, del lado con más lugar. Nunca la tapa ni sale de la tarjeta. */
+function ubicarCartel(i) {
+  const { ancho: w } = PIEZAS.tamiz, { alturas } = columnas(estado.modo, estado.arreglado), x = xTamiz(w, alturas.length, i), aire = 16, borde = 8;
+  const derecha = x < w / 2;
+  cartel.style.maxWidth = `${Math.min(300, (derecha ? w - x : x) - aire - borde)}px`;
+  cartel.style.left = '0px';                                            // que mida sin el límite de su posición anterior
+  const izq = derecha ? x + aire : x - aire - cartel.offsetWidth;
+  cartel.style.left = `${Math.round(izq)}px`;
+  cartel.style.top = `${Math.round(lim(yTamiz(alturas[i]) - 20, 52, 290 - cartel.offsetHeight))}px`;
+}
+/** Toda la franja vertical de una columna la señala, no solo sus puntos. */
+function columnaEnX(clientX) {
+  const n = cantidadColumnas(), w = PIEZAS.tamiz.ancho;
+  return lim(Math.round((clientX - grafico.getBoundingClientRect().left - TAMIZ.izq) / (w - TAMIZ.izq - TAMIZ.der) * (n - 1)), 0, n - 1);
+}
+function fijar(i) {
+  senal.fijo = senal.fijo === i ? null : i; senal.teclado = null;
+  if (senal.fijo !== null && !reducido()) senal.aro = { i, desde: performance.now() };
+  senalar();
+}
+function soltarColumna() { senal.fijo = senal.raton = senal.teclado = null; senalar(); }
+
+grafico.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') { const i = columnaEnX(e.clientX); if (i !== senal.raton) { senal.raton = i; senalar(); } } });
+grafico.addEventListener('pointerleave', () => { senal.raton = null; senalar(); });
+grafico.addEventListener('click', e => { ultima = columnaEnX(e.clientX); fijar(ultima); });
+
+grafico.addEventListener('focus', () => { if (grafico.matches(':focus-visible')) { senal.teclado = Math.min(ultima, cantidadColumnas() - 1); senalar(); } });
+grafico.addEventListener('blur', () => { senal.teclado = null; senalar(); });
+grafico.addEventListener('keydown', e => {
+  const n = cantidadColumnas(), ahora = columnaSenalada(), base = ahora ?? Math.min(ultima, n - 1);
+  if (e.key === 'Escape') { soltarColumna(); return; }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fijar(base); if (senal.fijo === null) { senal.teclado = base; senalar(); } return; }
+  const paso = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  const destino = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : paso ? (ahora === null ? base : lim(base + paso, 0, n - 1)) : null;
+  if (destino === null) return;
+  e.preventDefault(); senal.fijo = senal.raton = null; senal.teclado = ultima = destino; senalar();
+});
+
+// ---------- bandeja: señalar el dato de cada problema ----------
+const filas = [...document.querySelectorAll('button.fila')], lugarDe = new Map(filas.map(f => [f.dataset.problema, f.closest('li')]));
+function senalarFila() {
+  PIEZAS.faltantes.nodo.classList.toggle('resaltada', (senal.fila ?? senal.filaFija) === 'lumen');
+  for (const f of filas) f.setAttribute('aria-pressed', f.dataset.problema === senal.filaFija);
+  pedir();
+}
+for (const f of filas) {
+  const id = f.dataset.problema, entrar = () => { senal.fila = id; senalarFila(); }, salir = () => { if (senal.fila === id) { senal.fila = null; senalarFila(); } };
+  f.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') entrar(); });
+  f.addEventListener('pointerleave', salir);
+  f.addEventListener('focus', () => { if (f.matches(':focus-visible')) entrar(); });
+  f.addEventListener('blur', salir);
+  f.addEventListener('click', () => {
+    senal.filaFija = senal.filaFija === id ? null : id; senal.fijo = null; senalar(); senalarFila();
+    // En pantallas chicas el dato puede estar lejos: se lo trae a la vista.
+    if (senal.filaFija) PIEZAS[id === 'lumen' ? 'faltantes' : 'tamiz'].nodo.scrollIntoView({ block: 'nearest', behavior: reducido() ? 'auto' : 'smooth' });
+  });
+}
+// pointerup y no pointerdown: deslizar la página con el dedo no cuenta como tocar afuera.
+document.addEventListener('pointerup', e => {
+  if (senal.fijo !== null && !grafico.contains(e.target)) soltarColumna();
+  if (senal.filaFija !== null && !e.target.closest('button.fila')) { senal.filaFija = null; senalarFila(); }
+});
+
+// ---------- Hoy / 7 días ----------
+const periodos = [...document.querySelectorAll('[data-modo]')];
+for (const b of periodos) b.addEventListener('click', () => {
+  if (estado.modo === b.dataset.modo) return;
+  estado.modo = b.dataset.modo; ultima = 0; senal.aro = null;
+  for (const o of periodos) o.setAttribute('aria-pressed', o === b);
+  grafico.setAttribute('aria-valuemax', cantidadColumnas());
+  soltarColumna(); actualizar();
+});
+
+// ---------- Aplicar arreglos / Deshacer ----------
+/** Ordena la bandeja: lo arreglado pasa arriba de "Resueltos hace poco". */
+function ordenarBandeja() {
+  const arreglables = Object.keys(DATOS.problemas).filter(id => DATOS.problemas[id].arreglable).map(id => lugarDe.get(id));
+  $(estado.arreglado ? '#lista-resueltos' : '#lista-frenan').prepend(...arreglables);
+  const primera = $('#lista-frenan .fila');
+  for (const f of filas) f === primera ? f.setAttribute('aria-current', 'true') : f.removeAttribute('aria-current');
+}
+$('#arreglar').addEventListener('click', () => {
+  estado.arreglado = !estado.arreglado;
+  const q = calcular();
+  document.body.classList.add('quieto');                                // si la entrada seguía, la franja no se repite
+  ordenarBandeja(); actualizar(); senalar();
+  $('#novedad').textContent = `${estado.arreglado ? 'Dos arreglos aplicados' : 'Arreglos deshechos'}. ${plural(q.retenidos, 'registro retenido', 'registros retenidos')}, ${plural(q.abiertos, 'caso abierto', 'casos abiertos')} y ${q.listas} de ${q.cuentas} cuentas listas. ${plural(q.frenan, 'cosa frena', 'cosas frenan')} el cierre.`;
+});
+
+// ---------- movimiento reducido ----------
+const botonMovimiento = $('#movimiento');
+function mostrarMovimiento() {
+  botonMovimiento.hidden = !pideMenos.matches;
+  botonMovimiento.setAttribute('aria-pressed', elegido);
+  trama.sucia = true; previo = null; pedir();
+}
+botonMovimiento.addEventListener('click', () => {
+  elegido = !elegido;
+  try { localStorage.setItem(CLAVE, elegido ? '1' : '0'); } catch { /* sin almacenamiento, no se recuerda */ }
+  mostrarMovimiento();
+});
+pideMenos.addEventListener('change', mostrarMovimiento);
+mostrarMovimiento();
+
+// ---------- modo de prueba ----------
+if (prueba) window.__tamiz = {
+  estado() {
+    const q = calcular(), c = columnas(estado.modo, estado.arreglado), { registros, puntosPorDia } = DATOS;
+    return {
+      modo: estado.modo, arreglado: estado.arreglado, registros: { cantidad: registros.length, suma: q.total }, puntosColumna28: columnas('hoy', false).alturas[28],
+      retenidos: q.retenidos, abiertos: q.abiertos, porControl: q.porControl, faltantes: q.faltantes, frenan: q.frenan, listas: q.listas, porciento: q.porciento,
+      normal: q.normal, exceso: q.exceso, noches: DATOS.noches.duracion.length - 1, dias: puntosPorDia.length,
+      columnas: c.valores.length, sumaColumnas: suma(c.valores), sumaUltimas6: suma(c.valores.slice(-6)), naranjas: Object.keys(c.retenidos).map(Number),
+      senalada: columnaSenalada(), numeros: Object.fromEntries(Object.entries(NUMEROS).map(([id, n]) => [id, n.texto])),
+      dibujos: { ...Object.fromEntries(Object.entries(PIEZAS).map(([id, p]) => [id, p.dibujos])), banner: trama.dibujos },
+    };
+  },
+};
