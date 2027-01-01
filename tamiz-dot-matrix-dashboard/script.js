@@ -156,3 +156,344 @@ function escribir() {
 }
 $('#faltantes .eje').innerHTML = DATOS.movimientos.eje.map(([, s]) => `<span>${s}</span>`).join('');
 escribir();
+
+/* ============ 3. Lienzos y medidas ============ */
+
+const TAU = Math.PI * 2, BLANCO = [242, 242, 242], NARANJA = [255, 139, 79], LAVANDA = [154, 146, 245], GRIS = [185, 185, 190];
+const limitar = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const entre = (a, b, k) => a + (b - a) * k;
+const parte = (t, desde, dura) => limitar((t - desde) / dura);
+const frenar = (k) => 1 - (1 - k) ** 3;
+const suave = (k) => k * k * (3 - 2 * k);
+const pasarse = (k) => (k <= 0 ? 0 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);
+const rgb = (c) => `rgb(${c.map(Math.round).join()})`;
+const mezclar = (a, b, k) => (k <= 0 ? rgb(a) : k >= 1 ? rgb(b) : rgb(a.map((v, i) => entre(v, b[i], k))));
+
+const densidad = () => Math.min(2, devicePixelRatio || 1);
+const PIEZAS = ['tamiz', 'medidor', 'faltantes', 'controles', 'corrida', 'bandeja'];
+const L = {};
+for (const n of PIEZAS) {
+  const marco = n === 'bandeja' ? $('.bandeja') : $(`#${n}`), lienzo = $('canvas', marco);
+  L[n] = { marco, lienzo, c: lienzo.getContext('2d'), dibujos: 0, g: null };
+}
+
+/** Caja de un elemento, medida desde la esquina de su tarjeta. */
+function caja(el, marco) {
+  const a = el.getBoundingClientRect(), b = marco.getBoundingClientRect();
+  return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
+}
+function ajustarLienzo(p) {
+  const d = densidad(), w = Math.round(p.marco.clientWidth * d), h = Math.round(p.marco.clientHeight * d);
+  if (p.lienzo.width !== w || p.lienzo.height !== h) { p.lienzo.width = w; p.lienzo.height = h; }
+}
+/** El paso sale del ancho. El radio lo acompaña, y dos puntos nunca se pisan. */
+const radioPara = (paso, normal) => (r) => Math.min(r * (paso / normal) ** .75, paso * .46);
+
+/** Acomoda los rótulos de un eje debajo de sus columnas. */
+function ponerEje(marco, eje, x) {
+  const el = $('.eje', marco), izq = caja(el, marco).x;
+  $$('span', el).forEach((s, i) => { s.style.left = `${x(eje[i][0]) - izq + (i === 0 ? -3 : i === eje.length - 1 ? 3 : 0)}px`; });
+}
+
+const MEDIR = {
+  tamiz({ marco }) {
+    const z = caja($('.zona', marco), marco), borde = 4;
+    const paso = (modo) => (z.w - borde * 2) / (valores[modo].length - 1);
+    const sy = Math.min((z.h - borde * 2) / 17, Math.max(paso('hoy') * .84, 10)), base = z.y + z.h - borde;
+    const g = { z, sy, base, hoy: paso('hoy'), semana: paso('semana'), x: (i, modo) => z.x + borde + i * g[modo], y: (j) => base - j * sy };
+    g.r = radioPara(Math.min(g.hoy, sy), 12.9);
+    ponerEje(marco, DATOS.ejes[e.modo], (i) => g.x(i, e.modo));
+    return g;
+  },
+  medidor({ marco }) {
+    const z = caja($('.zona', marco), marco), R = Math.min(Math.max(107, z.w * .29), z.w / 2 - 22, (z.h - 34) / 1.707);
+    const cx = z.x + z.w / 2, cy = z.y + (z.h - R * 1.707) / 2 + R;
+    $('.bajo-cifra', marco).style.top = `${cy - z.y + R * .25}px`;
+    return { R, cx, cy, k: R / 107 };
+  },
+  faltantes({ marco }) {
+    const z = caja($('.zona', marco), marco), n = DATOS.movimientos.puntosPorDia.length, borde = 3;
+    const sx = (z.w - borde * 2) / (n - 1), sy = Math.min((z.h - borde * 2) / 14, sx * 1.03), base = z.y + z.h - borde;
+    const g = { x: (i) => z.x + borde + i * sx, y: (j) => base - j * sy, r: radioPara(Math.min(sx, sy), 11.9) };
+    ponerEje(marco, DATOS.movimientos.eje, g.x);
+    return g;
+  },
+  controles({ marco }) {
+    const filas = $$('.pista', marco).map((p) => caja(p, marco)), { x, w } = filas[0], dias = DATOS.controles[0][1].length;
+    const paso = Math.min(16 * Math.max(1, w / 240), (w - 11) / (dias - 1)), r = radioPara(paso, 16), ultimo = x + w - r(5.4) - 4;
+    return { x: (j) => ultimo - (dias - 1 - j) * paso, y: (i) => filas[i].y + filas[i].h / 2, r };
+  },
+  corrida({ marco }) {
+    const z = caja($('.zona', marco), marco), k = Math.min(z.w / 2 - 8, z.h / 2 - 1) / 103, cx = z.x + z.w / 2, cy = z.y + z.h / 2;
+    $$('.hora', marco).forEach((s, i) => { s.style.left = `${cx - z.x + Math.sin(i * TAU / 4) * 96 * k}px`; s.style.top = `${cy - z.y - Math.cos(i * TAU / 4) * 96 * k}px`; });
+    return { cx, cy, k };
+  },
+  bandeja({ marco }) { return { filas: $$('.fila', marco).map((f) => caja(f, marco)) }; },
+};
+
+function medir() {
+  for (const n of PIEZAS) {
+    const p = L[n];
+    if (p.marco.clientWidth) { ajustarLienzo(p); ponerCifra(n); p.g = MEDIR[n](p); p.g.cifra = $('.cifra', p.marco) && caja($('.cifra', p.marco), p.marco); }
+  }
+}
+
+/* ============ 4. Dibujo ============ */
+
+function punto(c, x, y, r, color, alfa) {
+  if (r <= 0 || alfa <= 0) return;
+  c.globalAlpha = Math.min(1, alfa); c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+}
+// Cada halo se dibuja una sola vez en un lienzo chico y después se estampa. `shadowBlur` es mucho más lento.
+const HALOS = Object.fromEntries([['naranja', '255,60,20'], ['lavanda', '154,148,255'], ['blanco', '255,255,255']].map(([n, color]) => {
+  const l = document.createElement('canvas'); l.width = l.height = 96;
+  const c = l.getContext('2d'), d = c.createRadialGradient(48, 48, 0, 48, 48, 48);
+  for (const [en, a] of [[0, 1], [.2, .72], [.45, .28], [.7, .07], [1, 0]]) d.addColorStop(en, `rgba(${color},${a})`);
+  c.fillStyle = d; c.fillRect(0, 0, 96, 96);
+  return [n, l];
+}));
+function halo(c, tinte, x, y, r, alfa) {
+  if (r <= 0 || alfa <= 0) return;
+  c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, alfa);
+  c.drawImage(HALOS[tinte], x - r, y - r, r * 2, r * 2);
+  c.globalCompositeOperation = 'source-over';
+}
+function grilla(c, nx, ny, x, y, r, alfa) {
+  c.globalAlpha = alfa; c.fillStyle = '#fff'; c.beginPath();
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { c.moveTo(x(i) + r, y(j)); c.arc(x(i), y(j), r, 0, TAU); }
+  c.fill();
+}
+
+// --- Números de puntos ---
+const GLIFOS = Object.fromEntries(Object.entries({
+  0: '01110 10001 10001 10001 10001 10001 01110', 1: '00100 01100 00100 00100 00100 00100 11111',
+  2: '01110 10001 00001 00110 01000 10000 11111', 3: '11111 00010 00100 00010 00001 10001 01110',
+  4: '00010 00110 01010 10010 11111 00010 00010', 5: '11111 10000 11110 00001 00001 10001 01110',
+  6: '00110 01000 10000 11110 10001 10001 01110', 7: '11111 00001 00010 00010 00100 01000 01000',
+  8: '01110 10001 10001 01110 10001 10001 01110', 9: '01110 10001 10001 01111 00001 00010 01100',
+  K: '10001 10010 10100 11000 10100 10010 10001', h: '10000 10000 10110 11001 10001 10001 10001',
+  '.': '0 0 0 0 0 0 1', '%': '11001 11010 00010 00100 01000 01011 10011',
+}).map(([k, v]) => [k, v.split(' ')]));
+const ALTO = 7, VUELTA = ALTO + 1, esCifra = (s) => s >= '0' && s <= '9';
+const celdasDe = (s) => [...s].reduce((n, x) => n + GLIFOS[x][0].length + 1, -1);
+/** El paso cae en píxeles enteros de la pantalla: así todas las celdas miden lo mismo. */
+const pasoCifra = (n) => { const d = densidad(), p = n === 'medidor' ? 5.6 * Math.max(1, (L.medidor.g?.k ?? 1)) : 3.6; return Math.round(p * d) / d; };
+
+/** Qué dice cada número, según los arreglos y el período. */
+function cifraDe(n, arreglado = e.arreglado, modo = e.modo) {
+  const c = CUENTAS[+arreglado];
+  return { tamiz: () => `${miles(c.total[modo] / 1000)}K`, medidor: () => `${c.porcentaje}%`, faltantes: () => miles(c.faltantes),
+    controles: () => miles(c.totalAbiertos), corrida: () => `${Math.floor(c.ultima / 60)}h${String(c.ultima % 60).padStart(2, '0')}` }[n]?.();
+}
+/** Reserva en la página el lugar del número, para que los textos de al lado no se corran. */
+function ponerCifra(n) {
+  const el = $('.cifra', L[n].marco); if (!el) return;
+  const p = pasoCifra(n); el.style.width = `${celdasDe(cifraDe(n)) * p}px`; el.style.height = `${ALTO * p}px`;
+}
+
+/**
+ * Dibuja un número. Cada cifra es un tambor que baja de a una celda entera.
+ * `t` es el milisegundo de la entrada; `cambio` va de 0 a 1 entre el número `antes` y `ahora`.
+ */
+function pintarCifra(c, derecha, arriba, paso, ahora, t = Infinity, antes = ahora, cambio = 1) {
+  const d = densidad(), celda = paso - Math.max(1, Math.round(paso * .2 * d)) / d, px = (v) => Math.round(v * d) / d;
+  const n = cambio < 1 ? Math.max(ahora.length, antes.length) : ahora.length;
+  let x = derecha;
+  for (let k = 0; k < n; k++) { // de derecha a izquierda
+    const nueva = ahora.at(-1 - k), vieja = antes.at(-1 - k), ancho = GLIFOS[nueva ?? vieja][0].length, lugar = n - 1 - k;
+    x -= ancho * paso;
+    const empieza = 150 + lugar * 300 / n, termina = 150 + 1000 * (.45 + .55 * (lugar + 1) / n), corre = parte(t, empieza, termina - empieza);
+    const gira = esCifra(nueva ?? 'x') || esCifra(vieja ?? 'x');
+    let falta = 0, tira = () => nueva, brillo = 0;
+    if (t < empieza) { tira = () => undefined; } else if (corre < 1 && gira) {
+      falta = Math.round((1 - frenar(corre)) * VUELTA * (4 + lugar * 2)); brillo = 1 - corre;
+      tira = (v) => String(((Number(nueva) - v * 3) % 10 + 10) % 10);
+    } else if (cambio < 1 && nueva !== vieja) {
+      const kk = frenar(limitar(cambio * 1.4 - lugar / n * .4)); falta = Math.round((1 - kk) * VUELTA); brillo = 1 - kk;
+      tira = (v) => (v === 0 ? nueva : v === 1 ? vieja : undefined);
+    }
+    for (let f = 0; f < ALTO; f++) {
+      const s = f + falta, fila = s % VUELTA, glifo = tira(Math.floor(s / VUELTA)), dibujo = glifo && GLIFOS[glifo];
+      for (let i = 0; i < ancho; i++) {
+        // En una cifra que cambia de ancho (un punto por un número) solo se ve lo que entra.
+        const prendida = fila < ALTO && dibujo?.[fila][i] === '1', X = px(x + i * paso), Y = px(arriba + f * paso);
+        if (!prendida && ancho === 1) continue;
+        c.globalAlpha = prendida ? 1 : .055; c.fillStyle = prendida ? '#f2f2f2' : '#fff'; c.fillRect(X, Y, celda, celda);
+        if (prendida) halo(c, 'blanco', X + celda / 2, Y + celda / 2, paso * 2.1, .07 + .2 * brillo);
+      }
+    }
+    x -= paso;
+  }
+}
+function cifraEn(c, g, n, t) {
+  const a = e.cambio;
+  // Con dos cambios a la vez manda el que está en curso.
+  const antes = n === 'tamiz' ? cifraDe(n, e.arreglado, e.modo === 'hoy' ? 'semana' : 'hoy') : cifraDe(n, !e.arreglado);
+  const avance = n === 'tamiz' ? (e.modo === 'hoy' ? 1 - a.modo : a.modo) : (e.arreglado ? a.arreglos : 1 - a.arreglos);
+  pintarCifra(c, g.cifra.x + g.cifra.w, g.cifra.y, pasoCifra(n), cifraDe(n), t, antes, avance);
+}
+
+// Cuánto se destaca cada columna o fila: -1 apagada, 0 normal, 1 encendida. Cambia de a poco.
+const realce = { tamiz: new Array(60).fill(0), faltantes: new Array(30).fill(0), controles: new Array(5).fill(0) };
+const atenuar = (v) => (v < 0 ? entre(1, .35, -v) : 1);
+
+// --- Por el tamiz ---
+/** Todos los puntos de un período, ya ubicados. */
+function puntosTamiz(g, modo, k, t) {
+  const antes = CUENTAS[0].columnas[modo], despues = CUENTAS[1].columnas[modo], n = antes.length;
+  return antes.map((col, i) => {
+    const naranja = entre(+!!col.retenidos.length, +!!despues[i].retenidos.length, suave(k)), x = g.x(i, modo);
+    const nace = 250 + i / (n - 1) * 280, punta = parte(t, nace, 60), destello = t < nace ? 0 : 1 - parte(t, nace, 270);
+    return Array.from({ length: col.puntos }, (_, j) => {
+      const arriba = j === col.puntos - 1, alto = col.puntos > 1 ? j / (col.puntos - 1) : 1, cuerpo = parte(t, nace + 120 + (1 - alto) * 60, 90);
+      return {
+        x, y: g.y(j), naranja, arriba: +arriba, destello: arriba ? destello : 0,
+        r: g.r(arriba ? 3.1 : 2.2) * (arriba ? punta * (1 + .4 * destello) : cuerpo),
+        alfa: arriba ? punta : cuerpo * entre(entre(.28, .62, alto), entre(.6, .95, alto), naranja),
+      };
+    });
+  });
+}
+function pintarPunto(c, g, p, v = 0) {
+  const a = p.alfa * atenuar(v), luz = Math.max(0, v), alfa = entre(a, Math.max(a, p.arriba ? 1 : .9), luz);
+  if (p.naranja > 0) halo(c, 'naranja', p.x, p.y, g.r(3) * 4.4, alfa * p.naranja * (.4 + .25 * p.arriba + .2 * luz + .3 * p.destello));
+  if (p.naranja < 1 && (p.arriba || luz)) halo(c, 'blanco', p.x, p.y, g.r(3.1) * (4 + 2 * p.destello), alfa * (1 - p.naranja) * ((p.arriba ? .15 : .05) + .12 * luz + .6 * p.destello));
+  punto(c, p.x, p.y, p.r * (1 + .12 * luz), mezclar(BLANCO, NARANJA, p.naranja), alfa);
+}
+
+const PINTAR = {
+  tamiz(c, g, t) {
+    const m = suave(e.cambio.modo), k = e.cambio.arreglos;
+    for (const [modo, a] of [['hoy', 1 - m], ['semana', m]]) if (a > 0) grilla(c, valores[modo].length, 18, (i) => g.x(i, modo), g.y, g.r(.8), .1 * a);
+    if (m === 0 || m === 1) {
+      puntosTamiz(g, m ? 'semana' : 'hoy', k, t).forEach((col, i) => { for (const p of col) pintarPunto(c, g, p, realce.tamiz[i]); });
+    } else {
+      // Cada punto viaja desde su lugar en un período hasta su lugar en el otro. Los que sobran se apagan.
+      const A = puntosTamiz(g, 'hoy', k, t), B = puntosTamiz(g, 'semana', k, t);
+      let previa = -1;
+      A.forEach((a, i) => {
+        const ib = Math.round(i * (B.length - 1) / (A.length - 1)), b = B[ib], repetida = ib === previa; previa = ib;
+        const q = suave(limitar(e.cambio.modo * 1.35 - i / A.length * .35));
+        for (let j = 0; j < Math.max(a.length, b.length); j++) {
+          const pa = a[j] ?? { ...a.at(-1), alfa: 0, arriba: 0 }, pb = b[j] ?? { ...b.at(-1), alfa: 0, arriba: 0 }, p = {};
+          for (const s of ['x', 'y', 'r', 'alfa', 'naranja', 'arriba', 'destello']) p[s] = entre(pa[s], s === 'alfa' && repetida ? 0 : pb[s], q);
+          pintarPunto(c, g, p);
+        }
+      });
+    }
+    if (e.aro) {
+      const q = frenar(e.aro.k), p = e.aro;
+      c.globalAlpha = (1 - e.aro.k) * .9; c.strokeStyle = p.naranja ? rgb(NARANJA) : '#fff'; c.lineWidth = entre(2.2, .4, q);
+      c.beginPath(); c.arc(p.x, p.y, entre(4, 26, q), 0, TAU); c.stroke();
+    }
+    cifraEn(c, g, 'tamiz', t);
+  },
+
+  medidor(c, g, t) {
+    const n = 55, lleno = entre(CUENTAS[0].listas, CUENTAS[1].listas, suave(e.cambio.arreglos)) / DATOS.cuentas, llega = frenar(parte(t, 200, 900));
+    const exacto = lleno * (n - 1), quieta = llega === 1 && (e.cambio.arreglos === 0 || e.cambio.arreglos === 1);
+    const cabeza = quieta ? Math.round(exacto) : exacto * llega, sigue = 1 - llega, en = (i) => { const a = (-135 + i * 270 / (n - 1)) / 360 * TAU; return [g.cx + Math.sin(a) * g.R, g.cy - Math.cos(a) * g.R]; };
+    for (let i = 0; i < n; i++) {
+      const [x, y] = en(i);
+      if (i > cabeza + .001 || t < 200) { punto(c, x, y, 1.5 * g.k, '#fff', .3); continue; }
+      const cerca = cabeza ? i / cabeza : 1, cola = sigue * limitar(1 - (cabeza - i) / 12);
+      punto(c, x, y, entre(2, 4.2, cerca ** 1.5) * g.k, mezclar(LAVANDA, BLANCO, cola * .8), entre(.35, 1, cerca) + cola);
+      halo(c, 'lavanda', x, y, 15 * g.k, .1 * cerca + .5 * cola);
+    }
+    if (t >= 200) {
+      const [x, y] = en(cabeza);
+      halo(c, 'lavanda', x, y, 30 * g.k, .95); punto(c, x, y, 8 * g.k, rgb([214, 210, 255]), 1); punto(c, x, y, 5 * g.k, '#fff', .85);
+    }
+    const p = pasoCifra('medidor'), s = cifraDe('medidor');
+    pintarCifra(c, g.cx + celdasDe(s) * p / 2, g.cy - ALTO * p * .72, p, s, t, cifraDe('medidor', !e.arreglado), e.arreglado ? e.cambio.arreglos : 1 - e.cambio.arreglos);
+  },
+
+  faltantes(c, g, t) {
+    const { puntosPorDia: dias, corte, porPunto } = DATOS.movimientos, faltan = Math.round((corte.esperados - corte.llegaron) / porPunto);
+    grilla(c, dias.length, 15, g.x, g.y, g.r(.8), .1);
+    dias.forEach((n, i) => {
+      const sube = frenar(parte(t, 500 + i / (dias.length - 1) * 400, 250)), alto = n * sube, v = realce.faltantes[i], a = atenuar(v);
+      for (let j = 0; j < Math.ceil(alto); j++) {
+        const punta = j === Math.ceil(alto) - 1, y = punta ? g.y(Math.max(0, alto - 1)) : g.y(j);
+        if (punta) halo(c, 'blanco', g.x(i), y, g.r(2.7) * 4, a * (.14 + .5 * (1 - sube)));
+        punto(c, g.x(i), y, g.r(punta ? 2.7 : 1.9), rgb(BLANCO), a * (punta ? 1 : entre(.28, .6, j / n)));
+      }
+      if (i !== corte.dia) return;
+      for (let f = 0; f < faltan; f++) {
+        const k = parte(t, 1250 + f * 110, 170), r = pasarse(k), y = g.y(n + f), luz = Math.max(0, v);
+        halo(c, 'naranja', g.x(i), y, g.r(3) * 4.6 * Math.max(r, 0), a * limitar(k * 2) * (.65 + .25 * luz + .5 * (1 - k)));
+        punto(c, g.x(i), y, g.r(3) * r * (1 + .1 * luz), rgb(NARANJA), a * limitar(k * 3));
+      }
+    });
+    cifraEn(c, g, 'faltantes', t);
+  },
+
+  controles(c, g, t) {
+    const RADIOS = [1.1, 2.3, 3.4, 5.4], ALFAS = [.24, .5, .72, .95], ARO = 380;
+    DATOS.controles.forEach(([, niveles, marca, radio], i) => {
+      const n = niveles.length, cola = 4, empieza = 600 + i * 125, va = parte(t, empieza, 800) * (n + cola), antes = CUENTAS[0].porControl[i], k = suave(e.cambio.arreglos);
+      const naranja = entre(+(antes > 0), +(CUENTAS[1].porControl[i] > 0), k), v = realce.controles[i], y = g.y(i);
+      [...niveles].forEach((s, j) => {
+        const x = g.x(j), nivel = +s, paso = va - j, prende = t < empieza ? 0 : limitar(paso), luz = paso > 0 && paso < cola && t < empieza + 800 ? 1 - paso / cola : 0;
+        const esMarca = j === marca && antes > 0, a = v > 0 ? (esMarca ? 1 : .35) : atenuar(v);
+        const color = esMarca ? naranja : 0, r = g.r(entre(1.1, esMarca ? entre(RADIOS[nivel], radio, naranja) : RADIOS[nivel], prende));
+        if (luz) halo(c, 'blanco', x, y, g.r(5) * 3, .4 * luz);
+        if (color) {
+          halo(c, 'naranja', x, y, r * 4.3, prende * color * a * (.6 + .3 * Math.max(0, v)));
+          // Al encenderse suelta un aro que se abre y se deshace.
+          const q = (t - empieza - (j + 1) / (n + cola) * 800) / ARO;
+          if (q > 0 && q < 1) { c.globalAlpha = (1 - q) * .9; c.strokeStyle = rgb(NARANJA); c.lineWidth = entre(1.8, .3, q); c.beginPath(); c.arc(x, y, r + frenar(q) * 14, 0, TAU); c.stroke(); }
+        } else if (nivel === 3) halo(c, 'blanco', x, y, r * 3, .13 * prende * a);
+        punto(c, x, y, r + luz * .9, mezclar(nivel || luz ? BLANCO : GRIS, NARANJA, color * prende), a * Math.max(entre(ALFAS[0], color ? 1 : ALFAS[nivel], prende), luz));
+      });
+    });
+    cifraEn(c, g, 'controles', t);
+  },
+
+  corrida(c, g, t) {
+    const { inicio, duracion } = DATOS.corrida, n = inicio.length, { normal } = CUENTAS[0], { cx, cy, k } = g;
+    const en = (min, r) => { const a = min / 720 * TAU; return [cx + Math.sin(a) * r * k, cy - Math.cos(a) * r * k]; };
+    const abre = suave(parte(t, 900, 540)), sale = parte(t, 1440, 160);
+    for (let h = 0; h < 12; h++) if (h % 3) { const [x, y] = en(h * 60, 96); punto(c, x, y, k, '#fff', .3); }
+    for (let i = 0; i < 90; i++) { const [x, y] = en(i * 8, 82); punto(c, x, y, .8 * k, '#fff', .09); }
+    inicio.forEach((desde, i) => {
+      const ultima = i === n - 1, r = entre(20, 82, i / (n - 1)), pasos = Math.round(duracion[i] / 720 * TAU * r / (ultima ? 4.9 : 4.3));
+      for (let j = 0; j <= pasos; j++) {
+        const lleva = duracion[i] * j / pasos, pasado = ultima && lleva > normal, [x, y] = en(desde + lleva, r);
+        const ve = pasado ? limitar(sale * 1.6 - (lleva - normal) / (duracion[i] - normal) * .6) : t < 900 ? 0 : limitar((abre * (ultima ? normal : duracion[i]) - lleva) / 6 + .5);
+        const frente = abre < 1 && !pasado ? limitar(1 - Math.abs(abre * duracion[i] - lleva) / 22) : 0;
+        if (pasado) halo(c, 'naranja', x, y, 9.5 * k, ve * (.5 + .5 * (1 - sale)));
+        else if (ultima) halo(c, 'blanco', x, y, 7 * k, .13 * ve);
+        punto(c, x, y, (ultima ? (pasado ? 1.95 : 1.6) : 1) * k * (1 + .5 * frente), pasado ? rgb(NARANJA) : rgb(BLANCO), ve * (ultima ? 1 : entre(.22, .7, i / (n - 2)) + frente * .6));
+      }
+    });
+    cifraEn(c, g, 'corrida', t);
+  },
+
+  /** Franja de luz que cruza cada fila, en escalones verticales. Cuando termina no queda nada dibujado. */
+  bandeja(c, g, t) {
+    const ESCALON = 9, ANCHO = 11;
+    g.filas.forEach((f, i) => {
+      const k = parte(t, 300 + i * 125, 1200 - (g.filas.length - 1) * 125);
+      if (k <= 0 || k >= 1) return;
+      const columnas = Math.ceil(f.w / ESCALON), frente = Math.round(suave(k) * (columnas + ANCHO));
+      c.save(); c.beginPath(); c.roundRect(f.x, f.y, f.w, f.h, 7); c.clip(); c.fillStyle = '#fff';
+      for (let j = 0; j < columnas; j++) {
+        const d = frente - j; if (d < 0 || d > ANCHO) continue;
+        c.globalAlpha = .17 * (1 - d / ANCHO); c.fillRect(f.x + j * ESCALON, f.y, ESCALON - 1.5, f.h);
+      }
+      c.restore();
+    });
+    L.bandeja.marco.style.setProperty('--marca', parte(t, 1300, 200).toFixed(3));
+  },
+};
+
+const FIN = 2000;
+e.cambio = { arreglos: 0, modo: 0 }; e.aro = null; e.t = FIN;
+function pintar(n) {
+  const p = L[n], d = densidad(); if (!p.g) return;
+  p.c.setTransform(d, 0, 0, d, 0, 0); p.c.globalAlpha = 1; p.c.clearRect(0, 0, p.marco.clientWidth, p.marco.clientHeight);
+  PINTAR[n](p.c, p.g, e.t); p.dibujos++;
+}
+medir(); PIEZAS.forEach(pintar);
+document.fonts.ready.then(() => { medir(); PIEZAS.forEach(pintar); });
