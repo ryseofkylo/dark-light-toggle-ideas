@@ -60,7 +60,7 @@ button.fila:hover::before { opacity: .05; }
 main { position: relative; padding: 42px 26px 14px 9px; display: grid; align-content: start; gap: 12px; grid-template-columns: 377fr 377fr 402fr; grid-template-areas: 'encabezado encabezado encabezado' 'banner banner banner' 'tamiz tamiz medidor' 'faltantes controles corrida'; }
 .encabezado { grid-area: encabezado; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; min-height: 44px; }
 .encabezado h1 { font-size: 20px; line-height: 26px; letter-spacing: -.01em; }
-.encabezado p { color: var(--medio); line-height: 18px; margin-top: 1px; }
+.encabezado p { color: var(--medio); line-height: 18px; }
 .controles-pagina { flex: none; display: flex; align-items: center; gap: 10px; }
 #movimiento { padding: 7px 12px; border-radius: 99px; color: var(--medio); background: #212123; }
 .selector { display: flex; padding: 3px; border-radius: 99px; background: #212123; }
@@ -68,7 +68,7 @@ main { position: relative; padding: 42px 26px 14px 9px; display: grid; align-con
 .selector [aria-pressed='true'] { background: var(--texto); color: #111; }
 
 .banner { grid-area: banner; display: grid; grid-template-columns: 45% minmax(0, 1fr) auto; align-items: center; min-height: 113px; margin-bottom: -2px; border-radius: 10px; background: var(--tarjeta); }
-.banner-texto { padding: 12px 16px; }
+.banner-texto { padding: 9px 16px; }
 .banner-texto p { color: var(--medio); }
 .banner h2 { font-size: 15px; line-height: 20px; margin: 5px 0 3px; }
 .banner .asistente { color: var(--lavanda); font-size: 12px; display: flex; align-items: center; gap: 7px; }

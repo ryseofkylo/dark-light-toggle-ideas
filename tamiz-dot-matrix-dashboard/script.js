@@ -404,10 +404,11 @@ const PINTAR = {
     const exacto = lleno * (n - 1), quieta = llega === 1 && (e.cambio.arreglos === 0 || e.cambio.arreglos === 1);
     const cabeza = quieta ? Math.round(exacto) : exacto * llega, sigue = 1 - llega, en = (i) => { const a = (-135 + i * 270 / (n - 1)) / 360 * TAU; return [g.cx + Math.sin(a) * g.R, g.cy - Math.cos(a) * g.R]; };
     for (let i = 0; i < n; i++) {
-      const [x, y] = en(i);
-      if (i > cabeza + .001 || t < 200) { punto(c, x, y, 1.5 * g.k, '#fff', .3); continue; }
+      // Los vecinos de la cabeza se apagan para que no los pise.
+      const [x, y] = en(i), libre = t < 200 ? 1 : limitar(Math.abs(cabeza - i) - 1);
+      if (i > cabeza + .001 || t < 200) { punto(c, x, y, 1.5 * g.k, '#fff', .3 * libre); continue; }
       const cerca = cabeza ? i / cabeza : 1, cola = sigue * limitar(1 - (cabeza - i) / 12);
-      punto(c, x, y, entre(2, 4.2, cerca ** 1.5) * g.k, mezclar(LAVANDA, BLANCO, cola * .8), entre(.35, 1, cerca) + cola);
+      punto(c, x, y, entre(2, 4.2, cerca ** 1.5) * g.k, mezclar(LAVANDA, BLANCO, cola * .8), libre * (entre(.35, 1, cerca) + cola));
       halo(c, 'lavanda', x, y, 15 * g.k, .1 * cerca + .5 * cola);
     }
     if (t >= 200) {
